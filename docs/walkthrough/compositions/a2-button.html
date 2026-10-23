@@ -1,0 +1,32 @@
+<template>
+  <style>
+    @font-face { font-family: "Aktiv Grotesk"; src: url("assets/fonts/AktivGrotesk_Rg.ttf"); font-weight: 400; }
+    @font-face { font-family: "Aktiv Grotesk"; src: url("assets/fonts/AktivGrotesk_Bd.ttf"); font-weight: 700; }
+    #root { position: absolute; inset: 0; background: #f5f2f1; font-family: "Aktiv Grotesk", sans-serif; color: #13191e; }
+    #root .center-kicker { position: absolute; left: 0; top: 300px; width: 1920px; text-align: center; font-size: 28px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #9a6014; }
+    #root .btn { position: absolute; top: 436px; height: 208px; display: block; border-radius: 20px; }
+    #root #a2b-k2, #root #a2b-stagebtn { opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="a2-button" data-width="1920" data-height="1080">
+    <div id="a2b-k1" class="center-kicker">Stock WordPress</div>
+    <div id="a2b-k2" class="center-kicker">With Staged Edits</div>
+    <img id="a2b-save" class="btn" style="left: 808px; width: 304px" src="captures/crops/save-stock.png" alt="WordPress's Save button" />
+    <img id="a2b-stagebtn" class="btn" style="left: 680px; width: 560px" src="captures/crops/stage-changes.png" alt="The Stage changes button" />
+  </div>
+  <script>
+    (function () {
+      const S = window.WT.scenes["a2-button"];
+      const L = window.WT.lines["a2-02"];
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo(["#a2b-k1", "#a2b-save"], { opacity: 0 }, { opacity: 1, duration: 0.25, ease: "power2.out" }, 0.02);
+      // "Save as often as you need." The same place, one different button.
+      const t = L.cues.save + 0.15;
+      tl.to("#a2b-save", { opacity: 0, filter: "blur(10px)", duration: 0.18, ease: "power2.in" }, t);
+      tl.to("#a2b-k1", { opacity: 0, duration: 0.15 }, t);
+      tl.fromTo("#a2b-stagebtn", { opacity: 0, scaleX: 0.54, filter: "blur(12px)" }, { opacity: 1, scaleX: 1, filter: "blur(0px)", duration: 0.3, ease: "power3.out" }, t + 0.1);
+      tl.fromTo("#a2b-k2", { opacity: 0 }, { opacity: 1, duration: 0.2 }, t + 0.2);
+      tl.to(["#a2b-k2", "#a2b-stagebtn"], { opacity: 0, filter: "blur(8px)", duration: 0.18, ease: "power2.in" }, S.duration - 0.2);
+      window.__timelines["a2-button"] = tl;
+    })();
+  </script>
+</template>

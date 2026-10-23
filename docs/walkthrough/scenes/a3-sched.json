@@ -1,0 +1,158 @@
+{
+	"scene": "a3-sched",
+	"line": "a3-05",
+	"prefix": "a3s",
+	"kicker": "Staged Edits",
+	"headline": [
+		"Or let it",
+		"*wait*."
+	],
+	"stages": [
+		{
+			"id": "ed",
+			"label": "Editor, with Staged Edits active",
+			"plates": [
+				{
+					"seq": "a3-sched"
+				},
+				{
+					"still": "a3-sched-picker"
+				},
+				{
+					"still": "a3-sched-done"
+				}
+			],
+			"initial": "a3-sched#1",
+			"cam0": {
+				"z": 1.5,
+				"focus": "a3.boxes.a3Sched.para",
+				"dy": 40
+			}
+		},
+		{
+			"id": "pl",
+			"label": "Posts list",
+			"plates": [
+				{
+					"still": "a3-postlist",
+					"alt": "The posts list: Staged changes, Scheduled"
+				}
+			],
+			"initial": "a3-postlist",
+			"cam0": {
+				"z": 1.6,
+				"focus": "a3.boxes.a3Postlist.title",
+				"dx": 120
+			}
+		}
+	],
+	"beats": [
+		{
+			"at": 0.15,
+			"head": 0
+		},
+		{
+			"at": "cue:wait",
+			"stage": "ed",
+			"step": [
+				"a3-sched#2",
+				"a3-sched#@a3SchedHover-1"
+			],
+			"until": "cue:detour+0.05"
+		},
+		{
+			"at": "cue:detour+0.05",
+			"stage": "ed",
+			"cam": {
+				"z": 1.5,
+				"focus": "a3.boxes.a3Sched.button",
+				"dx": -260,
+				"dy": 200,
+				"dur": 0.45
+			}
+		},
+		{
+			"at": "cue:detour+0.1",
+			"stage": "ed",
+			"cursor": {
+				"from": {
+					"box": "a3.boxes.a3Sched.para",
+					"dx": 150
+				},
+				"to": "a3.boxes.a3Sched.button",
+				"dur": 0.35
+			}
+		},
+		{
+			"at": "cue:detour+0.5",
+			"stage": "ed",
+			"frame": "a3-sched#@a3SchedHover"
+		},
+		{
+			"at": "cue:detour+0.65",
+			"stage": "ed",
+			"click": true
+		},
+		{
+			"at": "cue:detour+0.9",
+			"stage": "ed",
+			"frame": "a3-sched#@a3SchedLanded",
+			"hideCursor": true
+		},
+		{
+			"at": "cue:scheduled-0.35",
+			"stage": "ed",
+			"cam": {
+				"z": 1.35,
+				"focus": "a3.boxes.a3Picker.popover"
+			}
+		},
+		{
+			"at": "cue:scheduled-0.3",
+			"stage": "ed",
+			"frame": "a3-sched-picker"
+		},
+		{
+			"at": "cue:scheduled",
+			"head": 1
+		},
+		{
+			"at": "cue:scheduled",
+			"stage": "ed",
+			"callout": "a3.boxes.a3Picker.schedule",
+			"pad": 6,
+			"until": "cue:scheduled+0.7"
+		},
+		{
+			"at": "cue:scheduled+0.75",
+			"stage": "ed",
+			"cam": {
+				"z": 1.5,
+				"focus": "a3.boxes.a3SchedDone.row",
+				"dx": -150
+			}
+		},
+		{
+			"at": "cue:scheduled+0.8",
+			"stage": "ed",
+			"frame": "a3-sched-done"
+		},
+		{
+			"at": "cue:scheduled+1.0",
+			"stage": "ed",
+			"callout": "a3.boxes.a3SchedDone.row",
+			"pad": 6,
+			"until": "cue:time-0.3"
+		},
+		{
+			"at": "cue:time-0.2",
+			"show": "pl"
+		},
+		{
+			"at": "cue:time+0.2",
+			"stage": "pl",
+			"callout": "a3.boxes.a3Postlist.title",
+			"pad": 4
+		}
+	]
+}

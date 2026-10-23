@@ -1,0 +1,65 @@
+<template>
+  <style>
+    @font-face { font-family: "Aktiv Grotesk"; src: url("assets/fonts/AktivGrotesk_Rg.ttf"); font-weight: 400; }
+    @font-face { font-family: "Aktiv Grotesk"; src: url("assets/fonts/AktivGrotesk_Bd.ttf"); font-weight: 700; }
+    #root { position: absolute; inset: 0; background: #13191e; font-family: "Aktiv Grotesk", sans-serif; color: #fbfbfb; }
+    #root .thumb { position: absolute; top: 280px; width: 640px; height: 400px; border-radius: 16px; overflow: hidden; border: 1px solid #514e4d; }
+    #root .thumb img { width: 640px; height: 400px; display: block; }
+    #root .label { position: absolute; top: 708px; width: 640px; font-size: 30px; color: #fbfbfb; }
+    #root .label small { display: block; margin-top: 8px; font-size: 28px; color: #bfbcbb; }
+    #root .arrow { position: absolute; left: 852px; top: 478px; width: 216px; height: 4px; background: #d8a45f; transform-origin: 0 50%; }
+    #root .arrow::after { content: ""; position: absolute; right: -2px; top: -9px; border-left: 18px solid #d8a45f; border-top: 11px solid transparent; border-bottom: 11px solid transparent; }
+    #root .btn { position: absolute; display: block; left: 500px; top: 432px; width: 304px; height: 208px; border-radius: 20px; }
+    #root .ring { position: absolute; left: 186px; top: 274px; width: 652px; height: 412px; border: 4px solid #d8a45f; border-radius: 20px; opacity: 0; }
+    #root #a1g-ed-s, #root #a1g-rd-s { opacity: 0; }
+    #root .between { position: absolute; left: 0; top: 856px; width: 1920px; text-align: center; font-size: 36px; color: #fbfbfb; }
+    #root .eq { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+    #root .eq .word { position: absolute; top: 460px; font-size: 128px; font-weight: 700; letter-spacing: -0.025em; line-height: 1; }
+  </style>
+  <div id="root" data-composition-id="a1-gap" data-width="1920" data-height="1080">
+    <div id="a1g-ed" class="thumb" style="left: 192px"><img id="a1g-ed-img" src="captures/a1-edit/0057.png" alt="The editor with the unfinished update typed" /></div>
+    <div id="a1g-rd" class="thumb" style="left: 1088px"><img src="captures/a1-front-after.png" alt="The published post carrying the unfinished update" /></div>
+    <div id="a1g-ed-l" class="label" style="left: 192px">Editor’s screen<small id="a1g-ed-s">Preview shows only this</small></div>
+    <div id="a1g-rd-l" class="label" style="left: 1088px">Every reader<small id="a1g-rd-s">Gets every save at once</small></div>
+    <div id="a1g-ed-ring" class="ring"></div>
+    <div id="a1g-arrow" class="arrow"></div>
+    <img id="a1g-btn" class="btn" src="captures/crops/save-stock.png" alt="WordPress's Save button" />
+    <div id="a1g-between" class="between">Nothing saved in between</div>
+    <div id="a1g-eq" class="eq">
+      <span id="a1g-eq-eq" class="word" style="left: 842px">=</span>
+      <span id="a1g-eq-pub" class="word" style="left: 952px; color: #d8a45f">publish</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const S = window.WT.scenes["a1-gap"];
+      const L = window.WT.lines["a1-04"];
+      const tl = gsap.timeline({ paused: true });
+      // The Save crop sits at its final size (304×208, centred on 652,536);
+      // "small" is the same element scaled onto the arrow at 960,480.
+      const small = { scale: 0.375, x: 308, y: -56 };
+      const big = { scale: 1, x: 0, y: 0 };
+      tl.set("#a1g-btn", { transformOrigin: "50% 50%", ...small }, 0);
+      tl.fromTo(["#a1g-ed", "#a1g-rd"], { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.12, ease: "expo.out" }, 0.1);
+      tl.fromTo("#a1g-arrow", { scaleX: 0 }, { scaleX: 1, duration: 0.4, ease: "power2.out" }, 0.45);
+      tl.fromTo("#a1g-btn", { opacity: 0, scale: 0.34 }, { opacity: 1, scale: 0.375, duration: 0.3, ease: "back.out(1.4)" }, 0.55);
+      tl.fromTo(["#a1g-rd-l", "#a1g-ed-l"], { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.6);
+      // "Preview only shows the editor's own screen."
+      tl.to(["#a1g-rd", "#a1g-rd-l"], { opacity: 0.35, duration: 0.3 }, L.cues.preview);
+      tl.fromTo("#a1g-ed-ring", { opacity: 0 }, { opacity: 1, duration: 0.2 }, L.cues.screen - 0.4);
+      tl.fromTo("#a1g-ed-s", { opacity: 0 }, { opacity: 1, duration: 0.25 }, L.cues.screen - 0.3);
+      // "There's no saved version anyone can review first."
+      tl.to("#a1g-ed-ring", { opacity: 0, duration: 0.15 }, L.cues.saved - 0.2);
+      tl.to(["#a1g-rd", "#a1g-rd-l"], { opacity: 1, duration: 0.3 }, L.cues.saved - 0.2);
+      tl.fromTo("#a1g-between", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2 }, L.cues.saved);
+      tl.fromTo("#a1g-rd-s", { opacity: 0 }, { opacity: 1, duration: 0.25 }, L.cues.review);
+      // "In WordPress, saving is publishing."
+      tl.to(["#a1g-ed", "#a1g-rd", "#a1g-ed-l", "#a1g-rd-l", "#a1g-arrow", "#a1g-between", "#a1g-ed-ring"], { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, L.cues.saving - 0.3);
+      tl.to("#a1g-btn", { ...big, duration: 0.55, ease: "power3.inOut" }, L.cues.saving - 0.25);
+      tl.fromTo("#a1g-eq-eq", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18 }, L.cues.publishing - 0.25);
+      tl.fromTo("#a1g-eq-pub", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, L.cues.publishing);
+      tl.to(["#a1g-btn", "#a1g-eq"], { opacity: 0, duration: 0.25, ease: "power3.in" }, S.duration - 0.3);
+      window.__timelines["a1-gap"] = tl;
+    })();
+  </script>
+</template>

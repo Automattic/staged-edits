@@ -1,0 +1,119 @@
+{
+	"scene": "a3-discard",
+	"line": "a3-07",
+	"prefix": "a3x",
+	"kicker": "Staged Edits",
+	"headline": [
+		"Or let it",
+		"*go*."
+	],
+	"stages": [
+		{
+			"id": "ed",
+			"label": "The staged copy",
+			"plates": [
+				{
+					"still": "a3-discard-hover"
+				}
+			],
+			"initial": "a3-discard-hover",
+			"cam0": {
+				"z": 1.6,
+				"focus": "a3.boxes.a3Discard.button",
+				"dx": -150
+			}
+		},
+		{
+			"id": "cf",
+			"label": "Discard staged changes",
+			"plates": [
+				{
+					"still": "a3-discard-confirm",
+					"alt": "Discard staged changes? confirmation"
+				}
+			],
+			"initial": "a3-discard-confirm",
+			"cam0": {
+				"z": 1.5,
+				"focus": "a3.boxes.a3Discard.card",
+				"dy": 40
+			}
+		},
+		{
+			"id": "rd",
+			"label": "Reader’s view, logged out",
+			"plates": [
+				{
+					"still": "a3-reader-final",
+					"alt": "The published post, unchanged"
+				}
+			],
+			"initial": "a3-reader-final",
+			"cam0": {
+				"z": 1.3,
+				"focus": [
+					720,
+					470
+				]
+			},
+			"chips": [
+				{
+					"text": "Published post unchanged",
+					"kind": "green"
+				}
+			]
+		}
+	],
+	"beats": [
+		{
+			"at": 0.15,
+			"head": 0
+		},
+		{
+			"at": "line",
+			"stage": "ed",
+			"cursor": {
+				"from": {
+					"box": "a3.boxes.a3Discard.button",
+					"dx": -200,
+					"dy": -120
+				},
+				"to": "a3.boxes.a3Discard.button"
+			}
+		},
+		{
+			"at": "cue:discard-0.15",
+			"stage": "ed",
+			"click": true
+		},
+		{
+			"at": "cue:discard",
+			"head": 1
+		},
+		{
+			"at": "cue:discard+0.1",
+			"show": "cf"
+		},
+		{
+			"at": "cue:discard+0.35",
+			"stage": "cf",
+			"callout": "a3.boxes.a3Discard.card",
+			"pad": 16
+		},
+		{
+			"at": "cue:published-0.25",
+			"show": "rd"
+		},
+		{
+			"at": "cue:published+0.2",
+			"stage": "rd",
+			"callout": "a3.boxes.a3-reader-final.paragraphs.1"
+		},
+		{
+			"at": "cue:published",
+			"stage": "rd",
+			"chip": 0
+		}
+	],
+	"exit": false
+}

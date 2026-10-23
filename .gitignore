@@ -30,7 +30,6 @@ npm-debug.log*
 # Planning and review artifacts: local only, never committed.
 # The rest of docs/ is committed.
 /docs/plans/
-/docs/demo/
 CLAUDE.md
 
 # Claude Code local session state

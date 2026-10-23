@@ -1,0 +1,113 @@
+{
+	"scene": "a3-publish",
+	"line": "a3-04",
+	"prefix": "a3p",
+	"kicker": "Staged Edits",
+	"headline": [
+		"Confirm,",
+		"then *publish*."
+	],
+	"stages": [
+		{
+			"id": "ed",
+			"label": "The editor, on the staged copy",
+			"plates": [
+				{
+					"still": "a3-refused"
+				},
+				{
+					"still": "a3-published"
+				}
+			],
+			"initial": "a3-refused",
+			"cam0": {
+				"z": 1.3,
+				"focus": "a3.boxes.a3Refused.notice"
+			}
+		},
+		{
+			"id": "rd",
+			"label": "Reader’s view, logged out",
+			"plates": [
+				{
+					"still": "a3-reader-published",
+					"alt": "The published post with the confirmed update"
+				}
+			],
+			"initial": "a3-reader-published",
+			"cam0": {
+				"z": 1.5,
+				"focus": "a3.boxes.a3-reader-published.paragraphs.0",
+				"dy": -10
+			},
+			"chips": [
+				{
+					"text": "Confirmed update live",
+					"kind": "green"
+				}
+			]
+		}
+	],
+	"beats": [
+		{
+			"at": 0.15,
+			"head": 0
+		},
+		{
+			"at": "line+0.2",
+			"stage": "ed",
+			"callout": "a3.boxes.a3Refused.notice",
+			"pad": 4,
+			"until": "cue:confirm-0.5"
+		},
+		{
+			"at": "cue:confirm-0.7",
+			"stage": "ed",
+			"cursor": {
+				"from": {
+					"box": "a3.boxes.a3Refused.notice",
+					"dy": 60
+				},
+				"to": "a3.boxes.a3Refused.overwrite"
+			}
+		},
+		{
+			"at": "cue:confirm",
+			"head": 1
+		},
+		{
+			"at": "cue:confirm+0.05",
+			"stage": "ed",
+			"click": true
+		},
+		{
+			"at": "cue:confirm+0.3",
+			"stage": "ed",
+			"frame": "a3-published",
+			"hideCursor": true
+		},
+		{
+			"at": "cue:confirm+0.25",
+			"stage": "ed",
+			"cam": {
+				"z": 1.6,
+				"focus": "a3.boxes.a3Published.snackbar",
+				"dy": -150
+			}
+		},
+		{
+			"at": "cue:live-0.15",
+			"show": "rd"
+		},
+		{
+			"at": "cue:live+0.2",
+			"stage": "rd",
+			"callout": "a3.boxes.a3-reader-published.paragraphs.0"
+		},
+		{
+			"at": "cue:live+0.4",
+			"stage": "rd",
+			"chip": 0
+		}
+	]
+}

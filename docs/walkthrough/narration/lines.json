@@ -1,0 +1,231 @@
+{
+	"voice": {
+		"engine": "elevenlabs",
+		"name": "Alice",
+		"voiceId": "Xb7hH8MSUJpSbSDYk0k2",
+		"model": "eleven_turbo_v2_5"
+	},
+	"defaults": {
+		"gapAfter": 0.45,
+		"leadIn": 0.6,
+		"tail": 0.5
+	},
+	"scenes": [
+		{
+			"id": "a1-live",
+			"act": 1
+		},
+		{
+			"id": "a1-edit",
+			"act": 1
+		},
+		{
+			"id": "a1-reader",
+			"act": 1
+		},
+		{
+			"id": "a1-gap",
+			"act": 1,
+			"tail": 0.9
+		},
+		{
+			"id": "a2-turn",
+			"act": 2,
+			"leadIn": 0.8,
+			"tail": 1.2
+		},
+		{
+			"id": "a2-button",
+			"act": 2,
+			"tail": 0.3
+		},
+		{
+			"id": "a2-stage",
+			"act": 2,
+			"leadIn": 0.2,
+			"tail": 0.8
+		},
+		{
+			"id": "a3-copy",
+			"act": 3
+		},
+		{
+			"id": "a3-review",
+			"act": 3
+		},
+		{
+			"id": "a3-drift",
+			"act": 3
+		},
+		{
+			"id": "a3-publish",
+			"act": 3,
+			"tail": 0.9
+		},
+		{
+			"id": "a3-sched",
+			"act": 3
+		},
+		{
+			"id": "a3-cli",
+			"act": 3,
+			"tail": 1.2
+		},
+		{
+			"id": "a3-discard",
+			"act": 3,
+			"tail": 2.2
+		}
+	],
+	"lines": [
+		{
+			"id": "a1-01",
+			"scene": "a1-live",
+			"text": "This post is already live, and it needs a change. In WordPress, the moment you save, every reader sees it.",
+			"cues": [
+				"change",
+				"save",
+				"reader"
+			]
+		},
+		{
+			"id": "a1-02",
+			"scene": "a1-edit",
+			"text": "An editor starts an update. The date isn't confirmed yet, so they leave a note to check it, and save to keep their place.",
+			"cues": [
+				"update",
+				"note",
+				"save"
+			]
+		},
+		{
+			"id": "a1-03",
+			"scene": "a1-reader",
+			"text": "And that's what readers get: the unconfirmed date, and the note, on the published post.",
+			"cues": [
+				"readers",
+				"note",
+				"published"
+			]
+		},
+		{
+			"id": "a1-04",
+			"scene": "a1-gap",
+			"text": "Preview only shows the editor's own screen. There's no saved version anyone can review first. In WordPress, saving is publishing.",
+			"cues": [
+				"preview",
+				"screen",
+				"saved",
+				"review",
+				"saving",
+				"publishing"
+			]
+		},
+		{
+			"id": "a2-01",
+			"scene": "a2-turn",
+			"text": "Introducing Staged Edits, from WordPress VIP.",
+			"cues": [
+				"staged",
+				"vip"
+			]
+		},
+		{
+			"id": "a2-02",
+			"scene": "a2-button",
+			"text": "Save as often as you need.",
+			"cues": [
+				"save",
+				"need"
+			]
+		},
+		{
+			"id": "a2-03",
+			"scene": "a2-stage",
+			"text": "Your changes are staged, and the published post stays exactly as it is, until someone deliberately publishes them.",
+			"cues": [
+				"staged",
+				"published",
+				"exactly",
+				"deliberately"
+			]
+		},
+		{
+			"id": "a3-01",
+			"scene": "a3-copy",
+			"text": "The change now lives on a private staged copy. When the date is confirmed, the editor finishes the update there, and saves. It stays staged.",
+			"cues": [
+				"private",
+				"confirmed",
+				"finishes",
+				"saves",
+				"stays"
+			]
+		},
+		{
+			"id": "a3-02",
+			"scene": "a3-review",
+			"text": "Anyone who can edit the post can review it in WordPress's own revisions view, with the change marked on the block that carries it.",
+			"cues": [
+				"review",
+				"revisions",
+				"marked"
+			]
+		},
+		{
+			"id": "a3-03",
+			"scene": "a3-drift",
+			"text": "Meanwhile, a colleague files the published post under Transportation. When the editor goes to publish, Staged Edits stops, and says what changed.",
+			"cues": [
+				"colleague",
+				"transportation",
+				"publish",
+				"stops"
+			]
+		},
+		{
+			"id": "a3-04",
+			"scene": "a3-publish",
+			"text": "The words weren't touched, so publishing won't undo that update. They confirm, and the staged update goes live. The post keeps its address, date, and comments.",
+			"cues": [
+				"confirm",
+				"live",
+				"keeps"
+			]
+		},
+		{
+			"id": "a3-05",
+			"scene": "a3-sched",
+			"text": "A change can also wait. This detour notice is staged, and scheduled for Monday at six. When the time comes, the same checks run before it publishes.",
+			"cues": [
+				"wait",
+				"detour",
+				"scheduled",
+				"time",
+				"checks"
+			]
+		},
+		{
+			"id": "a3-06",
+			"scene": "a3-cli",
+			"text": "From the command line, WP-CLI sees every staged copy and its state, and can schedule, publish, or repair them.",
+			"cues": [
+				"command",
+				"sees",
+				"state",
+				"schedule",
+				"publish",
+				"repair"
+			]
+		},
+		{
+			"id": "a3-07",
+			"scene": "a3-discard",
+			"text": "And if a change shouldn't go out at all, discard it. The published post never changes.",
+			"cues": [
+				"discard",
+				"published"
+			]
+		}
+	]
+}
