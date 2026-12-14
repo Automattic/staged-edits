@@ -51,10 +51,17 @@ runtime_config:
 # No telemetry section: the plugin records none.
 
 release:
-  plugin_version: 0.3.0-alpha.2
+  plugin_version: 0.3.0-alpha.3
   version_strategy: semantic_versioning
   migration_required: false
   changelog: >-
-    WP-CLI help for the staged-edits commands reads as plain sentences, without
-    internal reference numbers. No functional changes, and nothing to migrate
-    from 0.3.0-alpha.1.
+    Fixes from the first round of alpha testing. The lock on a published post
+    with a staged copy now holds whatever status a write asks for, with
+    revisions or staging turned off, and during an autosave. The editor's
+    Summary panel is correct on WordPress 7.2 and the Site Editor renders
+    again. An interrupted publish can always be finished, and a publish in
+    progress refuses saves and discards. A post gets one staged copy even when
+    two people save at once. Multisite super admins stage unless granted the
+    direct-publish capability. The posts list has a Staged changes view.
+    wp staged-edits list reports times in the site's timezone and adds a
+    last_saved column. Nothing to migrate from 0.3.0-alpha.2.
