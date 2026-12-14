@@ -28,6 +28,7 @@ const {
 	NOTICE,
 	slugValue,
 	featuredImageControl,
+	wp,
 } = require( './helpers' );
 
 const PUBLISHED_TEXT = 'The Summer collection launches in June.';
@@ -172,6 +173,16 @@ test.describe( 'Fields that cannot be staged', () => {
 			'Nothing staged.'
 		);
 
+		// Core only offers Format where the active theme supports post
+		// formats, so on a theme that does not there is no row to prove
+		// visible -- and none to hide on the copy either.
+		const themeHasFormats =
+			'1' ===
+			wp( [
+				'eval',
+				'echo current_theme_supports( "post-formats" ) ? "1" : "0";',
+			] );
+
 		for ( const id of [ liveId, other ] ) {
 			await openEditor( page, id );
 			await showDocumentPanel( page );
@@ -179,6 +190,10 @@ test.describe( 'Fields that cannot be staged', () => {
 			for ( const [ name, locator ] of Object.entries(
 				unstageableControls( page )
 			) ) {
+				if ( 'Format' === name && ! themeHasFormats ) {
+					continue;
+				}
+
 				await expect(
 					locator,
 					`${ name } should be visible on post ${ id }`
