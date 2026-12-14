@@ -48,6 +48,7 @@ import { store as editorStore } from '@wordpress/editor';
 import { store as noticesStore } from '@wordpress/notices';
 
 import { context } from './context';
+import { isScheduled } from './schedule-context';
 import { mergeStagedChanges } from './merge';
 
 /**
@@ -127,10 +128,22 @@ export function publishButtonSelector() {
 /**
  * The label core's publish button carries while editing a staged copy.
  *
+ * It says "now" while a publish time is set. Core teaches the opposite habit
+ * on an ordinary post: pick a future date and the primary button becomes
+ * "Schedule…", so pressing the big blue button is how a schedule is
+ * confirmed. Here the schedule is already saved by the row's own button, and
+ * this one still publishes immediately -- the one outcome the schedule was
+ * set to avoid. An editor who sets a time and then presses the primary button
+ * "to confirm" should be able to read what it is about to do.
+ *
+ * The button does the same thing either way. Only the word changes.
+ *
  * @return {string} The label.
  */
 export function publishLabel() {
-	return __( 'Publish changes', 'staged-edits' );
+	return isScheduled()
+		? __( 'Publish changes now', 'staged-edits' )
+		: __( 'Publish changes', 'staged-edits' );
 }
 
 /**

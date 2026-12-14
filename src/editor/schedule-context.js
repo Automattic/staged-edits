@@ -9,11 +9,41 @@
  * is lifted here once rather than duplicated.
  */
 
-import { createContext, useContext, useState } from '@wordpress/element';
+import {
+	createContext,
+	useContext,
+	useEffect,
+	useState,
+} from '@wordpress/element';
 
 import { context } from './context';
 
 const ScheduleContext = createContext( null );
+
+/**
+ * The event announcing that the schedule changed in this session.
+ */
+export const SCHEDULE_CHANGED = 'staged-edits-schedule-changed';
+
+/**
+ * Whether a publish time is set right now, for code that is not a component.
+ *
+ * The primary button's label is kept right by `relabel.js`, which is plain
+ * DOM code watching core's header and cannot read a React context. It needs
+ * the one fact this holds: whether pressing the button would publish ahead of
+ * a schedule. Seeded from the page-load context so it is right before the
+ * provider has mounted, and kept in step by the provider afterwards.
+ */
+let scheduledNow = !! context().scheduledFor;
+
+/**
+ * Whether the staged copy currently has a publish time set.
+ *
+ * @return {boolean} True while a schedule is set.
+ */
+export function isScheduled() {
+	return scheduledNow;
+}
 
 /**
  * Wraps the plugin's rendered surfaces in the shared schedule state.
@@ -37,6 +67,16 @@ export function ScheduleProvider( { children } ) {
 		// read it need to see that happen without a reload.
 		scheduleRefused: ctx.scheduleRefused || null,
 	} ) );
+
+	// Mirrored out of React for `isScheduled()`, and announced, because the
+	// label that depends on it lives on a button core renders: nothing about
+	// this state changing touches the header or the data store that
+	// `relabel.js` already watches.
+	useEffect( () => {
+		scheduledNow = !! schedule.scheduledFor;
+
+		window.dispatchEvent( new window.CustomEvent( SCHEDULE_CHANGED ) );
+	}, [ schedule.scheduledFor ] );
 
 	return (
 		<ScheduleContext.Provider value={ { schedule, setSchedule } }>

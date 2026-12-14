@@ -22,6 +22,7 @@ const {
 	scheduledFor,
 	showDocumentPanel,
 	wp,
+	publishButton,
 } = require( './helpers' );
 
 const PUBLISHED_TEXT = 'The Summer collection launches in June.';
@@ -189,6 +190,80 @@ test.describe( 'Publishing a staged copy at a set time', () => {
 		// have, and the site's timezone here is UTC, so the picker's 10:30 AM
 		// and the stored GMT time are the same clock.
 		expect( scheduledFor( stagedCopyId ) ).toBe( '2027-03-15 10:30:00' );
+	} );
+
+	test( 'with a time set, the primary button says it publishes now', async ( {
+		page,
+	} ) => {
+		await openEditor( page, stagedCopyId );
+
+		// Unscheduled: the label as it has always been.
+		await expect( publishButton( page ) ).toHaveText( 'Publish changes' );
+
+		await openSchedule( page );
+		await fillPicker( page, {
+			year: 2027,
+			month: '03',
+			day: 15,
+			hour12: 10,
+			minute: 30,
+			meridiem: 'AM',
+		} );
+		await schedulePopover( page )
+			.getByRole( 'button', { name: 'Schedule', exact: true } )
+			.click();
+		await expect( schedulePopover( page ) ).toHaveCount( 0 );
+
+		// The schedule is saved by the row's own button. The primary button
+		// still publishes immediately, so it has to say so: core trains
+		// editors that the primary button is how a schedule is confirmed.
+		await expect( publishButton( page ) ).toHaveText(
+			'Publish changes now'
+		);
+
+		// Clearing the time takes the word away again, in the same session.
+		await scheduleToggle( page ).click();
+		await schedulePopover( page )
+			.getByRole( 'button', { name: 'Clear', exact: true } )
+			.click();
+		await expect( schedulePopover( page ) ).toHaveCount( 0 );
+
+		await expect( publishButton( page ) ).toHaveText( 'Publish changes' );
+	} );
+
+	test( 'a copy that arrives scheduled reads "now" from the first render', async ( {
+		page,
+	} ) => {
+		scheduleFor( stagedCopyId, '2027-03-15T10:30:00Z' );
+
+		await openEditor( page, stagedCopyId );
+
+		await expect( publishButton( page ) ).toHaveText(
+			'Publish changes now'
+		);
+	} );
+
+	test( 'the button that says "now" publishes now', async ( { page } ) => {
+		scheduleFor( stagedCopyId, '2027-03-15T10:30:00Z' );
+
+		wp( [
+			'post',
+			'update',
+			String( stagedCopyId ),
+			'--post_content=<!-- wp:paragraph --><p>Published ahead of its schedule.</p><!-- /wp:paragraph -->',
+		] );
+
+		await openEditor( page, stagedCopyId );
+		await expect( publishButton( page ) ).toHaveText(
+			'Publish changes now'
+		);
+
+		await publishButton( page ).first().click();
+		await page.waitForURL( new RegExp( `post=${ liveId }` ) );
+
+		expect(
+			wp( [ 'post', 'get', String( liveId ), '--field=post_content' ] )
+		).toContain( 'Published ahead of its schedule.' );
 	} );
 
 	test( 'the staged-state notice names the scheduled time', async ( {
@@ -444,5 +519,92 @@ test.describe( 'Publishing a staged copy at a set time', () => {
 				'The published post was updated after these edits were staged'
 			)
 		).toBeVisible();
+	} );
+} );
+
+test.describe( 'Scheduling from a different timezone than the site', () => {
+	// An editor on the far side of the world from the site they are editing.
+	// The picker has to show, and return, the site's clock: the server reads
+	// a time with no offset as site time. Before WordPress 7.0 the picker
+	// worked in the browser's clock unless it was handed a timezoneless
+	// string, so a time changed in it landed hours away from what was on
+	// screen. The plugin now always hands it the site's wall-clock reading.
+	test.use( { timezoneId: 'Pacific/Auckland' } );
+
+	let liveId;
+	let stagedCopyId;
+
+	test.beforeEach( () => {
+		wp( [ 'option', 'update', 'timezone_string', 'America/New_York' ] );
+
+		liveId = createPublishedPost(
+			'Meridian Active, Summer collection',
+			PUBLISHED_TEXT
+		);
+		stagedCopyId = createStagedCopyFor( liveId );
+	} );
+
+	test.afterEach( () => {
+		cleanUp( liveId );
+
+		// Back to what every other spec assumes.
+		wp( [ 'option', 'update', 'timezone_string', '' ] );
+		wp( [ 'option', 'update', 'gmt_offset', '0' ] );
+	} );
+
+	test( 'the picker opens on the site clock, and a changed time is stored on it', async ( {
+		page,
+	} ) => {
+		// 15:00 UTC on a day New York is on daylight time: 11:00 am there,
+		// and 4:00 am the next day in Auckland.
+		scheduleFor( stagedCopyId, '2027-03-15T15:00:00Z' );
+
+		await openEditor( page, stagedCopyId );
+		await openSchedule( page );
+
+		const popover = schedulePopover( page );
+
+		await expect( popover.getByLabel( 'Hours' ) ).toHaveValue( '11' );
+		await expect( popover.getByLabel( 'Day' ) ).toHaveValue( '15' );
+
+		// Touch one field, which is what used to move the whole time onto
+		// the browser's clock.
+		await popover.getByLabel( 'Minutes' ).fill( '30' );
+		await popover.getByLabel( 'Minutes' ).press( 'Tab' );
+
+		await popover
+			.getByRole( 'button', { name: 'Change', exact: true } )
+			.click();
+		await expect( schedulePopover( page ) ).toHaveCount( 0 );
+
+		// 11:30 am New York, which is what the picker showed.
+		expect( scheduledFor( stagedCopyId ) ).toBe( '2027-03-15 15:30:00' );
+	} );
+
+	test( 'the untouched default is the next full hour on the site clock', async ( {
+		page,
+	} ) => {
+		await openEditor( page, stagedCopyId );
+		await openSchedule( page );
+
+		const popover = schedulePopover( page );
+
+		await expect( popover.getByLabel( 'Minutes' ) ).toHaveValue( '00' );
+
+		await popover
+			.getByRole( 'button', { name: 'Schedule', exact: true } )
+			.click();
+		await expect( schedulePopover( page ) ).toHaveCount( 0 );
+
+		const stored = new Date(
+			scheduledFor( stagedCopyId ).replace( ' ', 'T' ) + 'Z'
+		);
+		const ahead = stored.getTime() - Date.now();
+
+		// Within the next hour, on the hour: not shifted by the gap between
+		// the editor's zone and the site's.
+		expect( ahead ).toBeGreaterThan( 0 );
+		expect( ahead ).toBeLessThanOrEqual( 60 * 60 * 1000 + 5000 );
+		expect( stored.getUTCMinutes() ).toBe( 0 );
 	} );
 } );

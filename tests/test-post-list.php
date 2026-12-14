@@ -59,8 +59,47 @@ class Test_Post_List extends WP_UnitTestCase {
 	 * Restores screen state.
 	 */
 	public function tear_down(): void {
-		unset( $GLOBALS['current_screen'] );
+		unset( $GLOBALS['current_screen'], $_GET[ Post_List::VIEW_ARG ] );
+		Post_List::forget_pairs();
 		parent::tear_down();
+	}
+
+	/**
+	 * Selects the staged-changes view, as following its link would.
+	 *
+	 * @return void
+	 */
+	private function select_staged_view(): void {
+		$_GET[ Post_List::VIEW_ARG ] = 'staged';
+
+		Post_List::forget_pairs();
+	}
+
+	/**
+	 * Runs the posts list's own query for this screen and returns the IDs it lists.
+	 *
+	 * @param array<string, mixed> $args Extra query arguments, as the list's URL would carry.
+	 * @return int[] Listed post IDs, in order.
+	 */
+	private function listed( array $args = array() ): array {
+		$query = new \WP_Query();
+
+		// The posts list's query is the request's main query.
+		$GLOBALS['wp_the_query'] = $query; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Standing in for the admin list table's own main query.
+
+		$query->query(
+			array_merge(
+				array(
+					'post_type'      => 'post',
+					'post_status'    => array( 'publish', 'draft', 'pending', 'private', 'future' ),
+					'posts_per_page' => 50,
+					'fields'         => 'ids',
+				),
+				$args
+			)
+		);
+
+		return array_map( 'intval', $query->posts );
 	}
 
 	/**
@@ -121,7 +160,11 @@ class Test_Post_List extends WP_UnitTestCase {
 		$states = apply_filters( 'display_post_states', array(), get_post( $this->live_id ) );
 
 		$this->assertSame( 'Staged changes', $states['staged_edits'] );
-		$this->assertSame( 'Scheduled', $states['staged_edits_scheduled'] );
+		$expected = wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $at ) );
+
+		// The time is in the label, so the list answers "when" without
+		// anybody opening the post.
+		$this->assertSame( 'Scheduled for ' . $expected, $states['staged_edits_scheduled'] );
 		$this->assertArrayNotHasKey( 'staged_edits_schedule_stopped', $states );
 	}
 
@@ -553,6 +596,243 @@ class Test_Post_List extends WP_UnitTestCase {
 		$this->assertInstanceOf( WP_Post::class, get_post( $this->staged_copy_id ) );
 		$this->assertSame( $this->staged_copy_id, Staged_Copy_Repository::find_for_live( $this->live_id )->ID );
 		$this->assertNotNull( Merge_Marker::get( $this->live_id ) );
+	}
+
+	/**
+	 * The row offers a preview of the staged version, beside editing it.
+	 *
+	 * The row's own View, for the version that is not live yet.
+	 */
+	public function test_the_row_offers_a_preview_of_the_staged_changes(): void {
+		$actions = apply_filters( 'post_row_actions', array(), get_post( $this->live_id ) );
+
+		$this->assertArrayHasKey( 'staged_edits_preview', $actions );
+		$this->assertStringContainsString( 'Preview changes', $actions['staged_edits_preview'] );
+		$this->assertStringContainsString( 'preview=true', $actions['staged_edits_preview'] );
+
+		// The staged copy's own address, not the published post's.
+		$this->assertStringContainsString(
+			(string) $this->staged_copy_id,
+			html_entity_decode( $actions['staged_edits_preview'] )
+		);
+
+		// After the edit link, the way core orders Edit before View.
+		$keys = array_keys( $actions );
+
+		$this->assertGreaterThan(
+			array_search( 'staged_edits_open', $keys, true ),
+			array_search( 'staged_edits_preview', $keys, true )
+		);
+	}
+
+	/**
+	 * A user who cannot act on the staged copy is not offered its preview either.
+	 */
+	public function test_the_preview_is_not_offered_to_someone_who_cannot_edit(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+
+		$actions = apply_filters( 'post_row_actions', array(), get_post( $this->live_id ) );
+
+		$this->assertArrayNotHasKey( 'staged_edits_preview', $actions );
+	}
+
+	/**
+	 * The view's link carries the number of posts with staged changes.
+	 */
+	public function test_the_staged_view_is_offered_with_its_count(): void {
+		$second = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+
+		Staged_Copy_Repository::create( get_post( $second ) );
+		Post_List::forget_pairs();
+
+		$views = Post_List::add_view( array( 'all' => '<a href="edit.php">All</a>' ) );
+
+		$this->assertArrayHasKey( 'staged_edits', $views );
+		$this->assertStringContainsString( 'Staged changes', $views['staged_edits'] );
+		$this->assertStringContainsString( '<span class="count">(2)</span>', $views['staged_edits'] );
+		$this->assertStringContainsString( 'staged_edits_view=staged', $views['staged_edits'] );
+		$this->assertStringNotContainsString( 'class="current"', $views['staged_edits'] );
+	}
+
+	/**
+	 * With nothing staged, the list is not given an empty view.
+	 */
+	public function test_the_staged_view_is_absent_when_nothing_is_staged(): void {
+		Staged_Copy_Repository::unlink( $this->live_id, $this->staged_copy_id );
+		wp_delete_post( $this->staged_copy_id, true );
+		Post_List::forget_pairs();
+
+		$this->assertArrayNotHasKey( 'staged_edits', Post_List::add_view( array() ) );
+	}
+
+	/**
+	 * While it is the view being looked at, the link stays and is marked current.
+	 */
+	public function test_the_selected_view_is_marked_current_even_when_empty(): void {
+		Staged_Copy_Repository::unlink( $this->live_id, $this->staged_copy_id );
+		wp_delete_post( $this->staged_copy_id, true );
+
+		$this->select_staged_view();
+
+		$views = Post_List::add_view( array() );
+
+		$this->assertArrayHasKey( 'staged_edits', $views );
+		$this->assertStringContainsString( 'class="current"', $views['staged_edits'] );
+		$this->assertStringContainsString( '(0)', $views['staged_edits'] );
+	}
+
+	/**
+	 * The view lists the posts that have staged changes, and only those.
+	 */
+	public function test_the_staged_view_lists_only_posts_with_staged_changes(): void {
+		$unstaged = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+
+		$this->assertContains( $unstaged, $this->listed(), 'The control post is missing from the ordinary list.' );
+
+		$this->select_staged_view();
+
+		$listed = $this->listed();
+
+		$this->assertSame( array( $this->live_id ), $listed );
+		$this->assertNotContains( $this->staged_copy_id, $listed, 'A staged copy is never a row of its own.' );
+	}
+
+	/**
+	 * With nothing staged the view is empty, not the whole list.
+	 *
+	 * An empty `post__in` means "no restriction" to core, which would have
+	 * shown every post under a heading that says none of them qualify.
+	 */
+	public function test_the_staged_view_is_empty_when_nothing_is_staged(): void {
+		Staged_Copy_Repository::unlink( $this->live_id, $this->staged_copy_id );
+		wp_delete_post( $this->staged_copy_id, true );
+
+		$this->select_staged_view();
+
+		$this->assertSame( array(), $this->listed() );
+	}
+
+	/**
+	 * A post in the trash is not counted or listed.
+	 */
+	public function test_a_trashed_post_is_not_in_the_staged_view(): void {
+		wp_trash_post( $this->live_id );
+
+		Post_List::forget_pairs();
+
+		$this->assertSame( array(), Post_List::staged_pairs( 'post' ) );
+	}
+
+	/**
+	 * Another post type's staged changes are not in this type's view.
+	 */
+	public function test_the_staged_view_is_per_post_type(): void {
+		$page = self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+			)
+		);
+
+		$page_copy = Staged_Copy_Repository::create( get_post( $page ) );
+
+		Post_List::forget_pairs();
+
+		$this->assertSame( array( $this->live_id => $this->staged_copy_id ), Post_List::staged_pairs( 'post' ) );
+		$this->assertSame( array( $page => $page_copy->ID ), Post_List::staged_pairs( 'page' ) );
+	}
+
+	/**
+	 * The view sorts by when each post's staged changes will publish.
+	 *
+	 * Soonest first ascending, latest first descending, and unscheduled posts
+	 * last either way: the sort answers what is about to go out.
+	 */
+	public function test_the_staged_view_sorts_by_scheduled_time(): void {
+		$later       = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$unscheduled = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+
+		$later_copy = Staged_Copy_Repository::create( get_post( $later ) );
+
+		Staged_Copy_Repository::create( get_post( $unscheduled ) );
+
+		$user = get_current_user_id();
+
+		Scheduled_Publish::schedule( $this->staged_copy_id, gmdate( 'Y-m-d\TH:i:s\Z', time() + HOUR_IN_SECONDS ), $user );
+		Scheduled_Publish::schedule( $later_copy->ID, gmdate( 'Y-m-d\TH:i:s\Z', time() + DAY_IN_SECONDS ), $user );
+
+		$this->select_staged_view();
+
+		$this->assertSame(
+			array( $this->live_id, $later, $unscheduled ),
+			$this->listed(
+				array(
+					'orderby' => 'staged_edits_scheduled',
+					'order'   => 'asc',
+				)
+			)
+		);
+
+		$this->assertSame(
+			array( $later, $this->live_id, $unscheduled ),
+			$this->listed(
+				array(
+					'orderby' => 'staged_edits_scheduled',
+					'order'   => 'desc',
+				)
+			)
+		);
+	}
+
+	/**
+	 * Outside the view, the list is exactly core's.
+	 */
+	public function test_the_ordinary_list_is_untouched(): void {
+		$unstaged = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+
+		$listed = $this->listed();
+
+		$this->assertContains( $unstaged, $listed );
+		$this->assertContains( $this->live_id, $listed );
+	}
+
+	/**
+	 * The view's column says when, or that nothing is scheduled.
+	 */
+	public function test_the_publishing_column_says_when(): void {
+		$columns = Post_List::add_column(
+			array(
+				'title' => 'Title',
+				'date'  => 'Date',
+			)
+		);
+
+		$this->assertSame( array( 'title', 'staged_edits_publishing', 'date' ), array_keys( $columns ) );
+		$this->assertSame( array( 'staged_edits_publishing' => 'staged_edits_scheduled' ), Post_List::sortable_column( array() ) );
+
+		ob_start();
+		Post_List::render_column( 'staged_edits_publishing', $this->live_id );
+		$unscheduled = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'Not scheduled', $unscheduled );
+
+		$at = gmdate( 'Y-m-d\TH:i:s\Z', time() + HOUR_IN_SECONDS );
+
+		Scheduled_Publish::schedule( $this->staged_copy_id, $at, get_current_user_id() );
+
+		ob_start();
+		Post_List::render_column( 'staged_edits_publishing', $this->live_id );
+		$scheduled = (string) ob_get_clean();
+
+		$this->assertSame(
+			wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $at ) ),
+			$scheduled
+		);
+
+		ob_start();
+		Post_List::render_column( 'title', $this->live_id );
+
+		$this->assertSame( '', (string) ob_get_clean(), 'Another column was written to.' );
 	}
 
 	/**

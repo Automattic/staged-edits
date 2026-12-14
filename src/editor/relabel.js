@@ -44,6 +44,7 @@ import { verify } from './canary';
 import { context } from './context';
 import { STAGED_FIELDS, dirtyFields } from './edits';
 import { publishButtonSelector, publishLabel } from './publish-changes';
+import { SCHEDULE_CHANGED } from './schedule-context';
 
 /**
  * Core's trash control in the document Summary.
@@ -154,6 +155,10 @@ function relabelPublish( label ) {
 		if ( data && data.subscribe ) {
 			data.subscribe( apply );
 		}
+
+		// And the schedule, which is neither: setting or clearing a publish
+		// time changes what this button should say and touches nothing above.
+		window.addEventListener( SCHEDULE_CHANGED, apply );
 
 		apply();
 	}

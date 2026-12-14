@@ -6,9 +6,9 @@
  * it to someone who can publish means a typo fix cannot be published, and the
  * editor spends the arrival explaining a move nobody requested.
  *
- * The control sits in the Summary panel's row list, where the staged-changes row
- * sits once there is something staged. One place answers both questions: is
- * anything staged, and how do I stage something.
+ * The control sits in the Summary panel, where the staged-changes row sits once
+ * there is something staged. One place answers both questions: is anything
+ * staged, and how do I stage something.
  */
 
 import { Button } from '@wordpress/components';
@@ -103,26 +103,32 @@ export function StageChanges() {
 		}
 	}
 
+	/*
+	 * A button, shaped like one. It used to sit in the value position of a
+	 * "Staged changes" row as plain blue text, the layout core uses for Date,
+	 * Slug, and Author -- so it read as "Staged changes: Stage changes", a
+	 * setting with a value rather than something to press. It is the one
+	 * control in this panel that acts the moment it is clicked, and the
+	 * alternative for the people who see it is core's Update, which
+	 * publishes. So it gets the full width and an outline, the way the
+	 * discard control does on a staged copy, and its own text carries the
+	 * meaning with no label beside it.
+	 */
 	return (
 		<PluginPostStatusInfo className="staged-edits-stage-row">
-			<div className="editor-post-panel__row-label">
-				{ __( 'Staged changes', 'staged-edits' ) }
-			</div>
-			<div className="editor-post-panel__row-control">
-				<Button
-					className="staged-edits-stage-row__button"
-					onClick={ stage }
-					isBusy={ staging }
-					disabled={ staging }
-					text={
-						staging
-							? __( 'Staging…', 'staged-edits' )
-							: __( 'Stage changes', 'staged-edits' )
-					}
-					variant="tertiary"
-					size="compact"
-				/>
-			</div>
+			<Button
+				className="staged-edits-stage-row__button"
+				onClick={ stage }
+				isBusy={ staging }
+				disabled={ staging }
+				text={
+					staging
+						? __( 'Staging…', 'staged-edits' )
+						: __( 'Stage changes', 'staged-edits' )
+				}
+				variant="secondary"
+				__next40pxDefaultSize
+			/>
 		</PluginPostStatusInfo>
 	);
 }
