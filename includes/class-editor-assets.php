@@ -16,8 +16,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Enqueues the editor bundle.
  *
- * Only on the block editor, and only for a post type that can stage, so the
- * script is absent everywhere it would do nothing.
+ * Only on the post editor, so the script and its stylesheet are absent
+ * everywhere they would do nothing -- or, in the Site Editor, do harm.
  */
 final class Editor_Assets {
 
@@ -41,7 +41,7 @@ final class Editor_Assets {
 	 * @return void
 	 */
 	public static function enqueue(): void {
-		if ( ! is_enabled() ) {
+		if ( ! is_enabled() || ! self::is_post_editor() ) {
 			return;
 		}
 
@@ -81,6 +81,29 @@ final class Editor_Assets {
 			'window.stagedEditsEditor = ' . wp_json_encode( self::context() ) . ';',
 			'before'
 		);
+	}
+
+	/**
+	 * Whether this is the post editor, the only screen the bundle is for.
+	 *
+	 * `enqueue_block_editor_assets` also fires in the Site Editor, the widgets
+	 * editor, and the Customizer. There is no post being edited on any of them,
+	 * so the script would do nothing there -- and the stylesheet does harm. It
+	 * depends on `wp-edit-post` so it is read after the rules it overrides, and
+	 * that sheet hides every direct child of `#wpbody-content` that is not the
+	 * post editor's own root. Pulled into the Site Editor, it hides the Site
+	 * Editor: the whole app renders under `display: none`.
+	 *
+	 * The screen's `base` is `post` for the edit and new-post screens of every
+	 * post type. Anything else is declined, so a block editor screen added
+	 * later is not handed a stylesheet written for this one.
+	 *
+	 * @return bool True on the post editor.
+	 */
+	private static function is_post_editor(): bool {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+		return $screen instanceof \WP_Screen && 'post' === $screen->base;
 	}
 
 	/**
