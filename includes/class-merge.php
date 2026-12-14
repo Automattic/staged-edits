@@ -40,11 +40,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Merge {
 
 	/**
-	 * Object cache group for the single-flight claim.
-	 */
-	private const CLAIM_GROUP = 'staged_edits';
-
-	/**
 	 * How long a claim survives if a merge dies holding it.
 	 */
 	private const CLAIM_TTL = 300;
@@ -116,6 +111,28 @@ final class Merge {
 		}
 
 		try {
+			/*
+			 * A marker already on the post is a publish that started and has
+			 * not finished: still running in another request, or interrupted.
+			 * Starting again would overwrite it, and the marker is the only
+			 * record of what that publish had already done -- the snapshot it
+			 * took, the revisions it adopted, the attachments it moved, how
+			 * many times it has been retried. The second click would report
+			 * a clean publish of nothing over a half-finished one.
+			 *
+			 * Recovery belongs to `Merge_Resume`, which re-enters at the
+			 * recorded phase when either post is opened, and to `wp
+			 * staged-edits repair`. Checked under the claim, so two clicks
+			 * cannot both find no marker.
+			 */
+			if ( null !== Merge_Marker::get( $live->ID ) ) {
+				return new WP_Error(
+					'staged_edits_merge_in_progress',
+					__( 'These changes are already being published. If that publish was interrupted, reloading this page resumes it.', 'staged-edits' ),
+					array( 'status' => 409 )
+				);
+			}
+
 			$drifted = Drift::has_drifted( $staged_copy_id );
 			$gate    = Drift::check( $staged_copy_id, $override );
 
@@ -247,11 +264,18 @@ final class Merge {
 		 * post carrying staged revisions -- its newest revision holding content
 		 * that was never published, which is exactly the state this ordering exists to
 		 * prevent -- and then refused, so nothing cleaned them up.
+		 *
+		 * Not asked once the merge is finishing. Nothing is left that touches
+		 * the live post's content, and the copy the gate compares against may
+		 * already be deleted -- that deletion is the step a finishing merge is
+		 * most likely to have been interrupted after.
 		 */
-		$gate = self::gate( $live_id, $staged_copy_id, $override );
+		if ( Merge_Marker::PHASE_FINISHING !== $phase ) {
+			$gate = self::gate( $live_id, $staged_copy_id, $override );
 
-		if ( is_wp_error( $gate ) ) {
-			return $gate;
+			if ( is_wp_error( $gate ) ) {
+				return $gate;
+			}
 		}
 
 		if ( $reached( Merge_Marker::PHASE_SNAPSHOTTING ) ) {
@@ -475,6 +499,11 @@ final class Merge {
 	/**
 	 * Clears up after a successful write and announces the merge.
 	 *
+	 * Every step is safe to repeat, and safe when the copy is already gone: the
+	 * copy is deleted before the marker is closed, so an interruption between
+	 * the two re-enters here with nothing left to delete and only the marker
+	 * to close.
+	 *
 	 * @param int $live_id   Live post ID.
 	 * @param int $staged_copy_id Staged copy post ID.
 	 * @return array<string, mixed> What the merge did.
@@ -506,18 +535,18 @@ final class Merge {
 	/**
 	 * Takes the single-flight claim.
 	 *
-	 * An atomic cache add rather than a read-then-write on meta, whose
-	 * race window is wide enough to lose the two-simultaneous-merges case.
+	 * Atomic rather than a read-then-write on meta, whose race window is wide
+	 * enough to lose the two-simultaneous-merges case. `Claim` explains how it
+	 * stays atomic on a site with no persistent object cache.
 	 *
 	 * The honest limit: a cache flush releases the claim early. That is why
-	 * idempotence, not this, is the real defence.
+	 * idempotence, and the marker check under the claim, are the real defence.
 	 *
 	 * @param int $live_id Live post ID.
 	 * @return bool True when the claim was taken.
 	 */
 	private static function claim( int $live_id ): bool {
-		// phpcs:ignore WordPressVIPMinimum.Performance.LowExpiryCacheTime.CacheTimeUndetermined -- CLAIM_TTL is 300, the minimum this sniff asks for; it cannot resolve the constant.
-		return (bool) wp_cache_add( 'merge_' . $live_id, 1, self::CLAIM_GROUP, self::CLAIM_TTL );
+		return Claim::take( 'merge_' . $live_id, self::CLAIM_TTL );
 	}
 
 	/**
@@ -527,6 +556,6 @@ final class Merge {
 	 * @return void
 	 */
 	private static function release( int $live_id ): void {
-		wp_cache_delete( 'merge_' . $live_id, self::CLAIM_GROUP );
+		Claim::release( 'merge_' . $live_id );
 	}
 }

@@ -213,14 +213,26 @@ final class Staged_Copy_Repository {
 		// A merge owns the post until it finishes. Staging into a copy that is
 		// being adopted and deleted would lose the change without saying so.
 		if ( null !== Merge_Marker::get( $live->ID ) ) {
-			return new WP_Error(
-				'staged_edits_merge_in_progress',
-				__( 'A publish is already in progress for this post. Try again once it finishes.', 'staged-edits' ),
-				array( 'status' => 409 )
-			);
+			return self::merge_in_progress_error();
 		}
 
 		return true;
+	}
+
+	/**
+	 * The refusal every seam gives while a publish owns the post.
+	 *
+	 * 409 for the same reason `staged_edits_live_locked` is: nothing is wrong
+	 * with the caller, and the same request succeeds once the publish is done.
+	 *
+	 * @return WP_Error The refusal.
+	 */
+	public static function merge_in_progress_error(): WP_Error {
+		return new WP_Error(
+			'staged_edits_merge_in_progress',
+			__( 'A publish is already in progress for this post. Try again once it finishes.', 'staged-edits' ),
+			array( 'status' => 409 )
+		);
 	}
 
 	/**
@@ -244,6 +256,18 @@ final class Staged_Copy_Repository {
 
 		if ( $existing instanceof WP_Post ) {
 			return $existing;
+		}
+
+		/*
+		 * No new copy while a publish owns the post. `can_establish()` says the
+		 * same thing to the callers that ask first, and not every caller does:
+		 * the redirected save comes straight here. A publish that has deleted
+		 * its copy and not yet closed its marker looks exactly like a post with
+		 * nothing staged, and a copy begun in that gap would be forked from
+		 * content the publish is still finishing.
+		 */
+		if ( null !== Merge_Marker::get( $live->ID ) ) {
+			return self::merge_in_progress_error();
 		}
 
 		$staged_copy = self::create( $live );
@@ -433,17 +457,6 @@ final class Staged_Copy_Repository {
 	}
 
 	/**
-	 * Removes both pointers.
-	 *
-	 * Cleared before the staged copy is deleted, never after: a pointer to a live
-	 * staged copy is a recoverable state, while a pointer to a deleted post blocks
-	 * editing under the fail-closed rule.
-	 *
-	 * @param int $live_id   Live post ID.
-	 * @param int $staged_copy_id Staged copy post ID.
-	 * @return void
-	 */
-	/**
 	 * The refusal every seam gives a write to a post that already has a copy.
 	 *
 	 * ## The `staged_edits_live_locked` error code is public contract
@@ -487,9 +500,27 @@ final class Staged_Copy_Repository {
 		);
 	}
 
+	/**
+	 * Removes both pointers of one pair.
+	 *
+	 * Cleared before the staged copy is deleted, never after: a pointer to a live
+	 * staged copy is a recoverable state, while a pointer to a deleted post blocks
+	 * editing under the fail-closed rule.
+	 *
+	 * The forward pointer is removed only if it names this copy. Cleaning up an
+	 * old copy whose reverse pointer still names the post -- one left behind by
+	 * an interrupted publish, say -- must not also cut the post loose from the
+	 * copy it has now: that would lift the lock and hide somebody's staged work
+	 * while it is still sitting there.
+	 *
+	 * @param int $live_id   Live post ID.
+	 * @param int $staged_copy_id Staged copy post ID.
+	 * @return void
+	 */
 	public static function unlink( int $live_id, int $staged_copy_id ): void {
-		if ( $live_id > 0 ) {
-			delete_post_meta( $live_id, self::STAGED_COPY_META );
+		if ( $live_id > 0 && $staged_copy_id > 0 ) {
+			// The third argument scopes the delete to a matching value.
+			delete_post_meta( $live_id, self::STAGED_COPY_META, $staged_copy_id );
 		}
 
 		if ( $staged_copy_id > 0 ) {

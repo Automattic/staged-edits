@@ -197,7 +197,11 @@ final class Fork {
 		$staged_copy = Staged_Copy_Repository::establish( $live );
 
 		if ( is_wp_error( $staged_copy ) ) {
-			return self::staging_failed();
+			// A publish in progress is not a failure to stage: it has a cause
+			// the editor can wait out, and a code a client can match on.
+			return 'staged_edits_merge_in_progress' === $staged_copy->get_error_code()
+				? $staged_copy
+				: self::staging_failed();
 		}
 
 		if ( ! Staged_Copy_Repository::pointers_agree( $live->ID, $staged_copy->ID ) ) {
