@@ -47,11 +47,45 @@ final class Post_List {
 	private const STAGE_ACTION = 'staged_edits_stage';
 
 	/**
+	 * Query arg selecting the staged-changes view of a posts list.
+	 */
+	public const VIEW_ARG = 'staged_edits_view';
+
+	/**
+	 * The one value that query arg takes.
+	 */
+	private const VIEW = 'staged';
+
+	/**
+	 * The column the staged-changes view adds, and what it sorts by.
+	 */
+	private const COLUMN  = 'staged_edits_publishing';
+	private const ORDERBY = 'staged_edits_scheduled';
+
+	/**
+	 * How many staged copies of one post type the view will look at.
+	 *
+	 * The view is built from the copies, not from a meta query on the posts
+	 * (see `staged_pairs()`), so it has to stop somewhere. A site with more
+	 * staged changes than this at once has `wp staged-edits list`, which pages.
+	 */
+	private const VIEW_LIMIT = 500;
+
+	/**
+	 * Staged pairs already looked up this request, keyed by post type.
+	 *
+	 * @var array<string, array<int, int>>
+	 */
+	private static array $pairs = array();
+
+	/**
 	 * Registers hooks.
 	 *
 	 * @return void
 	 */
 	public static function init(): void {
+		add_action( 'current_screen', array( __CLASS__, 'register_view' ) );
+		add_action( 'pre_get_posts', array( __CLASS__, 'limit_to_staged' ) );
 		add_filter( 'the_posts', array( __CLASS__, 'prime_staged_copy_caches' ), 10, 2 );
 		add_filter( 'display_post_states', array( __CLASS__, 'post_state' ), 10, 2 );
 		add_filter( 'post_row_actions', array( __CLASS__, 'row_actions' ), 10, 2 );
@@ -159,8 +193,20 @@ final class Post_List {
 		$staged_copy = Staged_Copy_Repository::find_for_live( $post->ID );
 
 		if ( $staged_copy instanceof WP_Post ) {
-			if ( null !== Scheduled_Publish::scheduled( $staged_copy->ID ) ) {
-				$states['staged_edits_scheduled'] = _x( 'Scheduled', 'post status', 'staged-edits' );
+			$schedule = Scheduled_Publish::scheduled( $staged_copy->ID );
+
+			if ( null !== $schedule ) {
+				/*
+				 * With the time in it. "Scheduled" on its own answered whether
+				 * and left when to be found by opening the post, on the one
+				 * screen where somebody is looking across posts to see what is
+				 * about to change.
+				 */
+				$states['staged_edits_scheduled'] = sprintf(
+					/* translators: %s: the date and time the staged changes will publish, in the site's own formats. */
+					_x( 'Scheduled for %s', 'post status', 'staged-edits' ),
+					self::when( (string) $schedule['at_gmt'] )
+				);
 			} elseif ( null !== Scheduled_Publish::refusal( $staged_copy->ID ) ) {
 				// "Stopped" rather than "refused" or "failed": from this list,
 				// the fact worth saying is that it is not going to happen on
@@ -216,11 +262,15 @@ final class Post_List {
 		}
 
 		/*
-		 * One action, not three. Core's own row already carries Edit, Quick
+		 * Two actions, not four. Core's own row already carries Edit, Quick
 		 * Edit, Trash, and View, and a row reading "... | Review staged changes
 		 * | Edit staged changes | Discard staged changes" is a wall of text
 		 * wrapping onto a second line. Reviewing and discarding are decisions
 		 * about the staged copy, so they are offered where that copy is open.
+		 *
+		 * Previewing is not a decision. It is the row's own View, for the
+		 * version that is not live yet: what a reader will see once this
+		 * publishes, without opening an editor to find out.
 		 */
 		$actions['staged_edits_open'] = sprintf(
 			'<a href="%s">%s</a>',
@@ -228,7 +278,347 @@ final class Post_List {
 			esc_html__( 'Edit staged changes', 'staged-edits' )
 		);
 
+		$preview = (string) get_preview_post_link( $staged_copy );
+
+		if ( '' !== $preview && is_post_type_viewable( $staged_copy->post_type ) ) {
+			$actions['staged_edits_preview'] = sprintf(
+				'<a href="%s" rel="bookmark">%s</a>',
+				esc_url( $preview ),
+				esc_html__( 'Preview changes', 'staged-edits' )
+			);
+		}
+
 		return $actions;
+	}
+
+	/**
+	 * Whether this request is the staged-changes view of a posts list.
+	 *
+	 * @return bool True when the view is selected.
+	 */
+	public static function is_staged_view(): bool {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Selects which rows a list shows, like core's own post_status argument; it changes nothing.
+		return is_admin() && isset( $_GET[ self::VIEW_ARG ] ) && self::VIEW === sanitize_key( wp_unslash( $_GET[ self::VIEW_ARG ] ) );
+	}
+
+	/**
+	 * Adds the view to the posts list of every post type that stages.
+	 *
+	 * Each post signals its own staged state well. Nothing gathered them: to
+	 * find out what was about to change on the site, and when, an editor had
+	 * to already know which post to open. A scheduled publish is exactly the
+	 * case where nobody is looking at the post when it goes live.
+	 *
+	 * A view on the list core already has, beside All and Published, rather
+	 * than a screen of the plugin's own.
+	 *
+	 * @param \WP_Screen $screen The current screen.
+	 * @return void
+	 */
+	public static function register_view( $screen ): void {
+		if ( ! $screen instanceof \WP_Screen || 'edit' !== $screen->base || '' === (string) $screen->post_type ) {
+			return;
+		}
+
+		if ( ! in_array( $screen->post_type, staged_post_types(), true ) ) {
+			return;
+		}
+
+		add_filter( "views_{$screen->id}", array( __CLASS__, 'add_view' ) );
+
+		if ( ! self::is_staged_view() ) {
+			return;
+		}
+
+		// The column says when each will publish, which only this view is
+		// about; every other view keeps exactly the columns it had.
+		add_filter( "manage_{$screen->post_type}_posts_columns", array( __CLASS__, 'add_column' ) );
+		add_filter( "manage_{$screen->id}_sortable_columns", array( __CLASS__, 'sortable_column' ) );
+		add_action( "manage_{$screen->post_type}_posts_custom_column", array( __CLASS__, 'render_column' ), 10, 2 );
+	}
+
+	/**
+	 * The published posts of one type that have a staged copy.
+	 *
+	 * Found from the copies rather than with a meta query on the posts. A
+	 * staged copy is a post in a status of its own, so "every staged copy of
+	 * this type" is an ordinary indexed query; "every post carrying this meta
+	 * key" is the slow kind this plugin does not make anywhere. Each copy names
+	 * its post, and each pair is validated the way a pointer always is.
+	 *
+	 * @param string $post_type Post type name.
+	 * @return array<int, int> Published post ID => staged copy ID.
+	 */
+	public static function staged_pairs( string $post_type ): array {
+		if ( isset( self::$pairs[ $post_type ] ) ) {
+			return self::$pairs[ $post_type ];
+		}
+
+		$copies = new WP_Query(
+			array(
+				'post_type'              => $post_type,
+				'post_status'            => Status::NAME,
+				'posts_per_page'         => self::VIEW_LIMIT,
+				'orderby'                => 'ID',
+				'order'                  => 'DESC',
+				'no_found_rows'          => true,
+				'update_post_term_cache' => false,
+				'ignore_sticky_posts'    => true,
+			)
+		);
+
+		$candidates = array();
+
+		foreach ( $copies->posts as $copy ) {
+			$live_id = (int) get_post_meta( $copy->ID, Staged_Copy_Repository::LIVE_META, true );
+
+			if ( $live_id > 0 ) {
+				$candidates[ $live_id ] = $copy->ID;
+			}
+		}
+
+		if ( ! empty( $candidates ) ) {
+			// One query for the posts and their meta, which validating each
+			// pair below would otherwise read one at a time.
+			_prime_post_caches( array_keys( $candidates ), false, true );
+		}
+
+		$pairs = array();
+
+		foreach ( $candidates as $live_id => $copy_id ) {
+			if ( 'trash' === get_post_status( $live_id ) ) {
+				continue;
+			}
+
+			if ( Staged_Copy_Repository::pointers_agree( $live_id, $copy_id ) ) {
+				$pairs[ $live_id ] = $copy_id;
+			}
+		}
+
+		self::$pairs[ $post_type ] = $pairs;
+
+		return $pairs;
+	}
+
+	/**
+	 * Forgets what `staged_pairs()` looked up.
+	 *
+	 * For a long-running process and for tests; a web request reads it once.
+	 *
+	 * @return void
+	 */
+	public static function forget_pairs(): void {
+		self::$pairs = array();
+	}
+
+	/**
+	 * Adds "Staged changes (n)" beside All, Published, and the rest.
+	 *
+	 * Shown only when there is something in it, the way core shows Drafts
+	 * only when there are drafts -- and whenever it is the view being looked
+	 * at, so emptying it does not remove the link somebody just followed.
+	 *
+	 * @param array<string, string> $views The list's views.
+	 * @return array<string, string> The views.
+	 */
+	public static function add_view( $views ): array {
+		$views  = (array) $views;
+		$screen = get_current_screen();
+
+		if ( ! $screen instanceof \WP_Screen ) {
+			return $views;
+		}
+
+		$count   = count( self::staged_pairs( (string) $screen->post_type ) );
+		$current = self::is_staged_view();
+
+		if ( 0 === $count && ! $current ) {
+			return $views;
+		}
+
+		$views['staged_edits'] = sprintf(
+			'<a href="%1$s"%2$s>%3$s <span class="count">(%4$s)</span></a>',
+			esc_url(
+				add_query_arg(
+					array(
+						'post_type'    => $screen->post_type,
+						self::VIEW_ARG => self::VIEW,
+					),
+					admin_url( 'edit.php' )
+				)
+			),
+			$current ? ' class="current" aria-current="page"' : '',
+			esc_html_x( 'Staged changes', 'posts list view', 'staged-edits' ),
+			esc_html( number_format_i18n( $count ) )
+		);
+
+		return $views;
+	}
+
+	/**
+	 * Narrows the posts list to posts with a staged copy, when that view is selected.
+	 *
+	 * @param WP_Query $query The query about to run.
+	 * @return void
+	 */
+	public static function limit_to_staged( $query ): void {
+		if ( ! $query instanceof WP_Query || ! $query->is_main_query() || ! self::is_staged_view() ) {
+			return;
+		}
+
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+		if ( ! $screen instanceof \WP_Screen || 'edit' !== $screen->base ) {
+			return;
+		}
+
+		$pairs = self::staged_pairs( (string) $screen->post_type );
+
+		if ( empty( $pairs ) ) {
+			// `post__in` with nothing in it means "no restriction" to core.
+			$query->set( 'post__in', array( 0 ) );
+
+			return;
+		}
+
+		$live_ids = array_keys( $pairs );
+
+		if ( self::ORDERBY === $query->get( 'orderby' ) ) {
+			/*
+			 * The time lives on the staged copy, not on the post being
+			 * listed, so the database cannot order by it without a join on
+			 * meta. The set is already in hand and bounded, so it is ordered
+			 * here and the query is told to keep that order.
+			 */
+			$live_ids = self::by_scheduled_time( $pairs, 'desc' === strtolower( (string) $query->get( 'order' ) ) );
+
+			$query->set( 'orderby', 'post__in' );
+		}
+
+		$query->set( 'post__in', $live_ids );
+	}
+
+	/**
+	 * Published post IDs, ordered by when their staged changes will publish.
+	 *
+	 * Unscheduled posts go last in either direction: the question the sort
+	 * answers is what is about to go out, and they are not.
+	 *
+	 * @param array<int, int> $pairs      Published post ID => staged copy ID.
+	 * @param bool            $descending Latest first.
+	 * @return int[] Published post IDs.
+	 */
+	private static function by_scheduled_time( array $pairs, bool $descending ): array {
+		$scheduled   = array();
+		$unscheduled = array();
+
+		foreach ( $pairs as $live_id => $copy_id ) {
+			$schedule = Scheduled_Publish::scheduled( $copy_id );
+
+			if ( null === $schedule ) {
+				$unscheduled[] = $live_id;
+			} else {
+				$scheduled[ $live_id ] = (string) $schedule['at_gmt'];
+			}
+		}
+
+		if ( $descending ) {
+			arsort( $scheduled );
+		} else {
+			asort( $scheduled );
+		}
+
+		return array_merge( array_keys( $scheduled ), $unscheduled );
+	}
+
+	/**
+	 * Adds the "Publishing" column, ahead of the date.
+	 *
+	 * @param array<string, string> $columns The list's columns.
+	 * @return array<string, string> The columns.
+	 */
+	public static function add_column( $columns ): array {
+		$columns = (array) $columns;
+		$added   = array( self::COLUMN => _x( 'Publishing', 'posts list column', 'staged-edits' ) );
+
+		if ( ! isset( $columns['date'] ) ) {
+			return $columns + $added;
+		}
+
+		$position = (int) array_search( 'date', array_keys( $columns ), true );
+
+		return array_slice( $columns, 0, $position, true ) + $added + array_slice( $columns, $position, null, true );
+	}
+
+	/**
+	 * Makes that column sortable.
+	 *
+	 * @param array<string, mixed> $columns The sortable columns.
+	 * @return array<string, mixed> The sortable columns.
+	 */
+	public static function sortable_column( $columns ): array {
+		$columns                 = (array) $columns;
+		$columns[ self::COLUMN ] = self::ORDERBY;
+
+		return $columns;
+	}
+
+	/**
+	 * Prints when a post's staged changes will publish.
+	 *
+	 * @param string $column  The column being printed.
+	 * @param int    $post_id The post in this row.
+	 * @return void
+	 */
+	public static function render_column( $column, $post_id ): void {
+		if ( self::COLUMN !== $column ) {
+			return;
+		}
+
+		$staged_copy = Staged_Copy_Repository::find_for_live( (int) $post_id );
+
+		if ( ! $staged_copy instanceof WP_Post ) {
+			return;
+		}
+
+		$schedule = Scheduled_Publish::scheduled( $staged_copy->ID );
+
+		if ( null !== $schedule ) {
+			echo esc_html( self::when( (string) $schedule['at_gmt'] ) );
+
+			return;
+		}
+
+		if ( null !== Scheduled_Publish::refusal( $staged_copy->ID ) ) {
+			echo esc_html_x( 'Schedule stopped', 'post status', 'staged-edits' );
+
+			return;
+		}
+
+		// Core's own shape for an empty cell: a dash to look at, words to hear.
+		printf(
+			'<span aria-hidden="true">&#8212;</span><span class="screen-reader-text">%s</span>',
+			esc_html__( 'Not scheduled', 'staged-edits' )
+		);
+	}
+
+	/**
+	 * A GMT datetime, formatted for the site to read.
+	 *
+	 * The site's own date and time formats in the site's own timezone, the
+	 * same reading the editor's notices and Summary row give.
+	 *
+	 * @param string $gmt MySQL datetime, GMT.
+	 * @return string The formatted date and time, or '' when there is nothing to format.
+	 */
+	private static function when( string $gmt ): string {
+		$timestamp = '' === $gmt ? false : strtotime( $gmt . ' GMT' );
+
+		if ( false === $timestamp ) {
+			return '';
+		}
+
+		return (string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp );
 	}
 
 	/**
