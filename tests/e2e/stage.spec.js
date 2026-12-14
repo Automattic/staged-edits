@@ -27,6 +27,8 @@ const {
 	clearBackstopEvents,
 	grantDirectPublish,
 	revokeDirectPublish,
+	NOTICE_CONTENT,
+	NOTICE,
 } = require( './helpers' );
 
 const PUBLISHED_TEXT = 'The Summer collection launches in June.';
@@ -154,7 +156,7 @@ test.describe( 'A publisher and a published post', () => {
 		// carries the way to the copy those three fields actually live on --
 		// there is no second, per-attempt notice to carry it once the button
 		// is disabled instead of refused.
-		const warning = page.locator( '.components-notice' ).filter( {
+		const warning = page.locator( NOTICE ).filter( {
 			hasText: 'staged changes waiting to be published',
 		} );
 
@@ -203,7 +205,7 @@ test.describe( 'A publisher and a published post', () => {
 		// failure notice never appears.
 		await expect(
 			page
-				.locator( '.components-notice__content' )
+				.locator( NOTICE_CONTENT )
 				.filter( { hasText: 'Updating failed' } )
 		).toHaveCount( 0 );
 

@@ -5,6 +5,36 @@
 const { execFileSync } = require( 'child_process' );
 
 /**
+ * One of the editor's notices, on either markup.
+ *
+ * WordPress 7.2 moved the editor's notices to a new component: the container
+ * is `.notices-inline-notices__notice` rather than `.components-notice`, and
+ * the classes inside it are generated. A spec keyed on the older class finds
+ * nothing there, so every notice assertion failed on 7.2 while the notices
+ * themselves were on screen.
+ */
+const NOTICE = '.components-notice, .notices-inline-notices__notice';
+
+/**
+ * The text of a notice, without its actions, on either markup.
+ *
+ * The newer component has no stable class for it; `__description` is the
+ * readable half of the generated one. Works on a page and inside a locator
+ * that is already the notice.
+ */
+const NOTICE_CONTENT =
+	'.components-notice__content, .notices-inline-notices__notice [class*="__description"]';
+
+/**
+ * The same text, from inside a locator that is already one notice.
+ *
+ * A separate selector because a locator's own element cannot be named in a
+ * selector evaluated beneath it, and the unscoped half of this one is too
+ * loose to use on a whole page.
+ */
+const NOTICE_TEXT = '.components-notice__content, [class*="__description"]';
+
+/**
  * Runs a WP-CLI command inside the wp-env container.
  *
  * Site state is set up through WP-CLI rather than through the browser, so a
@@ -295,9 +325,7 @@ async function appendAndSave( page, text ) {
  * @return {Object} A locator for the notice.
  */
 function notice( page, text ) {
-	return page
-		.locator( '.components-notice__content' )
-		.filter( { hasText: text } );
+	return page.locator( NOTICE_CONTENT ).filter( { hasText: text } );
 }
 
 /**
@@ -420,6 +448,100 @@ async function showDocumentPanel( page ) {
 	if ( await postTab.isVisible().catch( () => false ) ) {
 		await postTab.click();
 	}
+}
+
+/**
+ * One of core's own rows in the Summary panel, found by its visible label.
+ *
+ * By label because that is the only thing both panels have in common, and
+ * because it is what a person reads. Before WordPress 7.2 each row was a
+ * component with a class of its own (`.editor-post-panel__row`); from 7.2 every
+ * row is the same generic DataForm field with nothing on it but the label. A
+ * locator keyed on the old class names matches nothing on the new panel, and
+ * `toBeHidden()` passes on a locator that matches nothing -- which is how a
+ * suite of "this row is hidden" assertions kept passing while the rows were
+ * on screen.
+ *
+ * This plugin's own rows are `PluginPostStatusInfo` fills, which carry
+ * neither row class, so "Status" here is core's Status row and never ours.
+ *
+ * @param {import('@playwright/test').Page} page  The page.
+ * @param {RegExp}                          label The row's label, anchored.
+ * @return {import('@playwright/test').Locator} The row.
+ */
+function coreSummaryRow( page, label ) {
+	return page
+		.locator( '.editor-post-summary' )
+		.locator(
+			'.editor-post-panel__row, .dataforms-layouts-panel__field-dropdown-anchor'
+		)
+		.filter( {
+			has: page
+				.locator(
+					'.editor-post-panel__row-label, .dataforms-layouts-panel__field-label'
+				)
+				.filter( { hasText: label } ),
+		} );
+}
+
+/**
+ * The published post's excerpt control, on either Summary panel.
+ *
+ * A dropdown with a class of its own before WordPress 7.2, and one more
+ * DataForm row from it.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @return {import('@playwright/test').Locator} The control.
+ */
+function excerptControl( page ) {
+	return page
+		.locator( '.editor-post-excerpt__dropdown' )
+		.or( coreSummaryRow( page, /^Excerpt$/ ) );
+}
+
+/**
+ * The slug the Summary panel shows, on either panel.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @return {import('@playwright/test').Locator} The element carrying the slug.
+ */
+function slugValue( page ) {
+	return page
+		.locator( '.editor-post-url__panel-toggle' )
+		.or(
+			coreSummaryRow( page, /^Slug$/ ).locator(
+				'.dataforms-layouts-panel__field-control'
+			)
+		);
+}
+
+/**
+ * The featured image control, on either Summary panel.
+ *
+ * Found by what it says, which both panels agree on, rather than by the class
+ * only the older one has.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @return {import('@playwright/test').Locator} The control.
+ */
+function featuredImageControl( page ) {
+	return page
+		.locator( '.editor-post-summary' )
+		.getByRole( 'button', { name: /featured image/i } );
+}
+
+/**
+ * Whether the editor drew the DataForm Summary panel (WordPress 7.2 and later).
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @return {Promise<boolean>} True on the newer panel.
+ */
+async function hasDataFormSummary( page ) {
+	return (
+		( await page
+			.locator( '.editor-post-summary .dataforms-layouts__wrapper' )
+			.count() ) > 0
+	);
 }
 
 /**
@@ -669,6 +791,14 @@ async function chooseCategory( page, name ) {
 }
 
 module.exports = {
+	NOTICE_TEXT,
+	featuredImageControl,
+	excerptControl,
+	slugValue,
+	NOTICE,
+	NOTICE_CONTENT,
+	coreSummaryRow,
+	hasDataFormSummary,
 	wp,
 	notice,
 	reviewControl,

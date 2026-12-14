@@ -28,6 +28,7 @@ const {
 	openEditor,
 	canvasOf,
 	cleanUp,
+	NOTICE_CONTENT,
 } = require( './helpers' );
 
 const SEO_META_KEY = 'staged_edits_test_seo_description';
@@ -220,7 +221,7 @@ test.describe( 'A sidebar plugin writing meta alongside a staged copy save', () 
 
 		await expect(
 			page
-				.locator( '.components-notice__content' )
+				.locator( NOTICE_CONTENT )
 				.filter( { hasText: 'Updating failed' } )
 		).toHaveCount( 0 );
 

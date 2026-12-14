@@ -31,6 +31,11 @@ const {
 	showDocumentPanel,
 	titleField,
 	wp,
+	coreSummaryRow,
+	NOTICE_CONTENT,
+	NOTICE,
+	excerptControl,
+	NOTICE_TEXT,
 } = require( './helpers' );
 
 const PUBLISHED_TEXT = 'The Summer collection launches in June.';
@@ -143,12 +148,10 @@ test.describe( 'Reviewing a staged change', () => {
 		// below "Move to trash", so the only warning that a second copy existed
 		// was one an editor had to go looking for.
 		const notice = page
-			.locator( '.components-notice' )
+			.locator( NOTICE )
 			.filter( { hasText: 'This post has staged changes' } );
 
-		await expect(
-			notice.locator( '.components-notice__content' )
-		).toBeVisible();
+		await expect( notice.locator( NOTICE_TEXT ) ).toBeVisible();
 		await expect(
 			notice.getByRole( 'link', { name: 'Edit staged changes' } )
 		).toHaveAttribute( 'href', new RegExp( `post=${ stagedCopyId }` ) );
@@ -209,7 +212,7 @@ test.describe( 'Reviewing a staged change', () => {
 		await expect( reviewControl( page ) ).toBeVisible();
 
 		const notice = page
-			.locator( '.components-notice' )
+			.locator( NOTICE )
 			.filter( { hasText: 'You are staging edits' } );
 		// A button, not a link: core's own Notice component drops an
 		// action's click handler whenever the action also carries a URL
@@ -248,7 +251,7 @@ test.describe( 'Reviewing a staged change', () => {
 		await openEditor( page, liveId );
 
 		const existingNotice = page
-			.locator( '.components-notice' )
+			.locator( NOTICE )
 			.filter( { hasText: 'locked here until those changes' } );
 
 		await expect(
@@ -539,7 +542,7 @@ test.describe( 'The staged copy speaks through registered slots', () => {
 		await openEditor( page, stagedCopyId );
 
 		const notice = page
-			.locator( '.components-notice' )
+			.locator( NOTICE )
 			.filter( { hasText: 'You are staging edits' } );
 
 		// Inline, inside the sentence, which a block editor notice can only do
@@ -569,12 +572,10 @@ test.describe( 'The staged copy speaks through registered slots', () => {
 		// view already shows; a second link to the same comparison would be
 		// noise, not help.
 		const notice = page
-			.locator( '.components-notice' )
+			.locator( NOTICE )
 			.filter( { hasText: 'You are staging edits' } );
 
-		await expect(
-			notice.locator( '.components-notice__content' )
-		).toBeVisible();
+		await expect( notice.locator( NOTICE_TEXT ) ).toBeVisible();
 		await expect(
 			notice.getByRole( 'button', { name: 'Compare as text' } )
 		).toHaveCount( 0 );
@@ -636,9 +637,7 @@ test.describe( 'The staged copy speaks through registered slots', () => {
 
 		// Core's own Status row is superseded, not duplicated. Hidden rather
 		// than removed, because core is what re-renders it.
-		await expect(
-			page.locator( '.editor-post-panel__row:has(.editor-post-status)' )
-		).toBeHidden();
+		await expect( coreSummaryRow( page, /^Status$/ ) ).toBeHidden();
 		await expect( reviewControl( page ) ).toHaveCount( 1 );
 	} );
 
@@ -807,7 +806,7 @@ test.describe( 'The published post, for someone whose save stages', () => {
 		expect( seen ).toHaveLength( 0 );
 		await expect(
 			page
-				.locator( '.components-notice__content' )
+				.locator( NOTICE_CONTENT )
 				.filter( { hasText: 'Updating failed' } )
 		).toHaveCount( 0 );
 		expect( getPostField( liveId, 'post_title' ) ).not.toContain(
@@ -880,7 +879,7 @@ test.describe( 'The published post, for someone whose save stages', () => {
 		// past its 4-second grace, not just past the notice's own timeout.
 		await page.waitForTimeout( 5000 );
 		await expect(
-			page.locator( '.components-notice__content' ).filter( {
+			page.locator( NOTICE_CONTENT ).filter( {
 				hasText: 'Some of this screen may show WordPress defaults',
 			} )
 		).toHaveCount( 0 );
@@ -901,26 +900,20 @@ test.describe( 'The published post, for someone whose save stages', () => {
 		await openEditor( page, liveId );
 		await showDocumentPanel( page );
 
-		await expect(
-			page.locator( '.editor-post-excerpt__dropdown' )
-		).toBeVisible();
+		await expect( excerptControl( page ) ).toBeVisible();
 
 		const stagedCopyId = createStagedCopyFor( liveId );
 
 		await openEditor( page, liveId );
 		await showDocumentPanel( page );
 
-		await expect(
-			page.locator( '.editor-post-excerpt__dropdown' )
-		).toHaveCount( 0 );
+		await expect( excerptControl( page ) ).toHaveCount( 0 );
 
 		// The copy is where the excerpt is actually edited.
 		await openEditor( page, stagedCopyId );
 		await showDocumentPanel( page );
 
-		await expect(
-			page.locator( '.editor-post-excerpt__dropdown' )
-		).toBeVisible();
+		await expect( excerptControl( page ) ).toBeVisible();
 	} );
 
 	test( 'a staged copy they cannot publish says so exactly once', async ( {

@@ -21,15 +21,18 @@ const {
 	backstopEvents,
 	clearBackstopEvents,
 	cleanUp,
+	coreSummaryRow,
 	createPublishedPost,
 	createStagedCopyFor,
 	getPostField,
+	hasDataFormSummary,
 	openEditor,
 	postExists,
 	publishButton,
 	showDocumentPanel,
 	stagedCopyIdFor,
 	titleField,
+	NOTICE_CONTENT,
 } = require( './helpers' );
 
 const PUBLISHED_TEXT = 'The Summer collection launches in June.';
@@ -166,9 +169,20 @@ test.describe( 'When the editor chrome cannot attach', () => {
 				'.staged-edits-status-row, .staged-edits-discard-row'
 			)
 		).toHaveCount( 0 );
-		await expect(
-			page.locator( '.editor-post-panel__row:has(.editor-post-status)' )
-		).toBeVisible();
+		const coreStatus = coreSummaryRow( page, /^Status$/ );
+
+		await expect( coreStatus ).toBeVisible();
+
+		// On WordPress 7.2 and later the row is fed by the plugin's field
+		// module, which is a separate file from the bundle and still loaded:
+		// it names the status properly and offers no control to change it.
+		if ( await hasDataFormSummary( page ) ) {
+			await expect( coreStatus ).toContainText( 'Staged' );
+			await expect(
+				coreStatus.getByRole( 'button', { name: 'Edit Status' } )
+			).toHaveCount( 0 );
+		}
+
 		await expect( page.locator( '.editor-post-trash' ) ).toBeVisible();
 		await expect(
 			page.getByRole( 'button', { name: 'Move to trash' } )
@@ -184,9 +198,7 @@ test.describe( 'When the editor chrome cannot attach', () => {
 		// Said where the person about to press the button is reading, because a
 		// console error is invisible to them.
 		await expect(
-			page
-				.locator( '.components-notice__content' )
-				.filter( { hasText: DEGRADED } )
+			page.locator( NOTICE_CONTENT ).filter( { hasText: DEGRADED } )
 		).toBeVisible( { timeout: 20_000 } );
 
 		// The label fell back to core's own word, which is the failure being
@@ -247,9 +259,7 @@ test.describe( 'When the editor chrome cannot attach', () => {
 		await openEditor( page, liveId );
 
 		await expect(
-			page
-				.locator( '.components-notice__content' )
-				.filter( { hasText: DEGRADED } )
+			page.locator( NOTICE_CONTENT ).filter( { hasText: DEGRADED } )
 		).toBeVisible( { timeout: 20_000 } );
 
 		await expect
@@ -296,6 +306,68 @@ test.describe( 'When the editor chrome cannot attach', () => {
 				/^(?:PUT|POST) .*\/wp\/v2\/posts\/\d+(?![\d/])/.test( request )
 			)
 		).toHaveLength( 0 );
+	} );
+
+	test( 'a locked Summary row that comes back is disclosed', async ( {
+		page,
+	} ) => {
+		await watchCanary( page );
+		await openEditor( page, stagedCopyId );
+		await showDocumentPanel( page );
+
+		test.skip(
+			! ( await hasDataFormSummary( page ) ),
+			'Before WordPress 7.2 these rows are hidden by the stylesheet, whose absence is drilled above.'
+		);
+
+		// The real failure, not a hook of ours: the field module that tells
+		// core not to draw these rows is never delivered, so core draws them.
+		// This is the state the Summary panel was in on WordPress 7.2 before
+		// the module existed, when the canary watched for class names the
+		// rebuilt panel no longer had and stayed silent.
+		await page.route(
+			'**/wp-content/plugins/*/modules/entity-fields.js*',
+			( route ) => route.abort()
+		);
+		await page.reload();
+		await showDocumentPanel( page );
+
+		await expect( coreSummaryRow( page, /^Slug$/ ) ).toBeVisible();
+
+		await expect(
+			page.locator( NOTICE_CONTENT ).filter( { hasText: DEGRADED } )
+		).toBeVisible( { timeout: 20_000 } );
+
+		await expect
+			.poll(
+				() =>
+					page.evaluate( () => window.stagedEditsCanaryHeard || [] ),
+				{ timeout: 20_000 }
+			)
+			.toContain( 'unstageable-rows-hidden' );
+	} );
+
+	test( 'with every locked row hidden, the canary stays quiet', async ( {
+		page,
+	} ) => {
+		await watchCanary( page );
+		await openEditor( page, stagedCopyId );
+		await showDocumentPanel( page );
+
+		await expect(
+			page.locator( '.staged-edits-status-row' )
+		).toBeVisible();
+
+		// Longer than the canary's own grace period, so a check that was
+		// going to report has reported.
+		await page.waitForTimeout( 6000 );
+
+		expect(
+			await page.evaluate( () => window.stagedEditsCanaryHeard || [] )
+		).not.toContain( 'unstageable-rows-hidden' );
+		await expect(
+			page.locator( NOTICE_CONTENT ).filter( { hasText: DEGRADED } )
+		).toHaveCount( 0 );
 	} );
 
 	test( 'the canary is something a site can subscribe to', async ( {
