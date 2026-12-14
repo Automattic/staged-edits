@@ -111,16 +111,21 @@ final class Fork {
 	 * names the wrong problem. An application password or OAuth client that used
 	 * to get 200 and a `staged_edits` field now gets 409 and a code it can match.
 	 *
-	 * Autosaves are exempt for the same reason they are exempt everywhere else:
-	 * they write a revision row, never the live post, so there is nothing here to
-	 * protect and refusing one would break the editor's own recovery.
+	 * Autosaves are exempt because this filter cannot tell them apart any other
+	 * way: the autosaves controller prepares its request against the published
+	 * post's ID and then writes a revision row, never the live post, so refusing
+	 * here would break the editor's own recovery. Anything that does write the
+	 * published row from inside that request is still refused by `Write_Guard`.
+	 *
+	 * Not gated on the kill switch. Turning staging off stops new copies; it does
+	 * not release the lock an existing copy holds.
 	 *
 	 * @param object          $prepared_post The post object about to be written.
 	 * @param WP_REST_Request $request       The request.
 	 * @return object|WP_Error The prepared post, or the refusal.
 	 */
 	public static function refuse_locked_live_post( $prepared_post, $request ) {
-		if ( ! is_object( $prepared_post ) || ! is_enabled() ) {
+		if ( ! is_object( $prepared_post ) ) {
 			return $prepared_post;
 		}
 

@@ -367,6 +367,64 @@ class Test_Quick_Edit extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Quick Edit sending `_status=future` for a date already past is refused too.
+	 *
+	 * Core's form sends that when the browser's clock is ahead of the site's:
+	 * it reads the post's own date as being in the future. Core then stores
+	 * `publish`, so the request was an ordinary title change all along.
+	 */
+	public function test_a_quick_edit_sent_as_future_is_refused_once_a_copy_exists(): void {
+		$staged_copy = $this->stage();
+
+		wp_set_current_user( $this->publisher_id );
+
+		$this->doing_ajax();
+		$this->seed_inline_save( array( '_status' => 'future' ) );
+
+		$message = $this->run_inline_save();
+
+		$this->assertNotNull( $message, 'A title change is refused whatever status the form sent with it.' );
+		$this->assertStringContainsString( 'staged changes waiting to be published', $message );
+		$this->assertSame( 'Meridian Active, Summer collection', $this->stored( $this->live_id, 'post_title' ) );
+		$this->assertSame( 'staged_edits_write_blocked', $this->captured[0]['event'] );
+		$this->assertSame( $staged_copy->ID, $this->captured[0]['staged_copy_id'] );
+	}
+
+	/**
+	 * The same request from a staging user with no copy yet is refused, not published.
+	 */
+	public function test_a_staging_users_quick_edit_sent_as_future_is_refused(): void {
+		wp_set_current_user( $this->editor_id );
+
+		$this->doing_ajax();
+		$this->seed_inline_save( array( '_status' => 'future' ) );
+
+		$this->assertNotNull( $this->run_inline_save() );
+		$this->assertSame( 'staged_edits_stage_refused', $this->captured[0]['event'] );
+	}
+
+	/**
+	 * With the kill switch thrown, a Quick Edit on a post with a copy still says why.
+	 *
+	 * The guard refuses the write underneath either way. Without the handler the
+	 * row would redraw with the old title and no explanation.
+	 */
+	public function test_the_kill_switch_does_not_silence_the_refusal(): void {
+		$this->stage();
+
+		wp_set_current_user( $this->publisher_id );
+		add_filter( 'staged_edits_is_enabled', '__return_false' );
+
+		$this->doing_ajax();
+		$this->seed_inline_save();
+
+		$message = $this->run_inline_save();
+
+		$this->assertNotNull( $message );
+		$this->assertStringContainsString( 'staged changes waiting to be published', $message );
+	}
+
+	/**
 	 * A forged `post_ID` for a post the user cannot edit returns silently.
 	 *
 	 * A refusal is an answer. Refusing here would tell any logged-in user whether

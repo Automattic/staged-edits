@@ -139,6 +139,26 @@ class Test_Fork extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The kill switch does not release the lock over REST.
+	 *
+	 * It stops new copies. A post that already has one keeps refusing, with the
+	 * same code a client already matches on.
+	 */
+	public function test_the_kill_switch_does_not_release_a_locked_post(): void {
+		$staged_copy = Staged_Copy_Repository::create( get_post( $this->live_id ) );
+
+		wp_set_current_user( $this->publisher_id );
+		add_filter( 'staged_edits_is_enabled', '__return_false' );
+
+		$response = $this->update_post( $this->live_id, array( 'content' => 'Launches in July.' ), false );
+
+		$this->assertTrue( $response->is_error() );
+		$this->assertSame( 'staged_edits_live_locked', $response->as_error()->get_error_code() );
+		$this->assertSame( 'Launches in June.', get_post_field( 'post_content', $this->live_id ) );
+		$this->assertSame( 'Launches in June.', get_post_field( 'post_content', $staged_copy->ID ) );
+	}
+
+	/**
 	 * A user who cannot publish still stages on save.
 	 */
 	public function test_user_without_direct_publish_still_stages(): void {

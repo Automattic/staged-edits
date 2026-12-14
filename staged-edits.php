@@ -48,8 +48,10 @@ function is_enabled(): bool {
 	/**
 	 * Filters whether Staged Edits stages edits to published posts.
 	 *
-	 * Returning false makes saves behave exactly as core does. Existing staged copies
-	 * stay registered and contained; they simply cannot be created or merged.
+	 * Returning false stops new staging: a save to a published post with no staged
+	 * copy behaves exactly as core does. Existing staged copies stay registered and
+	 * contained, and the posts they stage stay locked; copies simply cannot be
+	 * created or merged. Discard a copy to release its post.
 	 *
 	 * @since 0.1.0
 	 *

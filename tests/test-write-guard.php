@@ -1096,23 +1096,224 @@ class Test_Write_Guard extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The kill switch bails the guard like every other surface.
+	 * The kill switch stops new staging and leaves an existing copy's lock standing.
+	 *
+	 * A switch thrown during an incident must not also put the published post
+	 * back within one save of whatever anybody types, while a copy of it is
+	 * waiting. The lock is released by clearing the copy, not by the switch.
 	 */
-	public function test_the_kill_switch_bails_the_guard(): void {
-		$this->stage();
+	public function test_the_kill_switch_does_not_release_an_existing_copy(): void {
+		$staged_copy = $this->stage();
+
+		add_filter( 'staged_edits_is_enabled', '__return_false' );
+
+		$result = wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_content' => self::INCOMING_CONTENT ) ) );
+
+		$this->assertSame( 0, $result );
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $staged_copy->ID, 'post_content' ) );
+		$this->assertCount( 1, $this->captured( 'staged_edits_write_blocked' ) );
+	}
+
+	/**
+	 * With the kill switch thrown, a post with no copy saves exactly as core.
+	 *
+	 * The other half of the switch, and the half it is for: nothing new is
+	 * staged, whoever saves and however.
+	 */
+	public function test_the_kill_switch_stops_new_staging(): void {
+		wp_set_current_user( $this->editor_id );
 
 		add_filter( 'staged_edits_is_enabled', '__return_false' );
 
 		wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_content' => self::INCOMING_CONTENT ) ) );
 
 		$this->assertSame( self::INCOMING_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
-		$this->assertSame( array(), $this->captured( 'staged_edits_write_staged' ) );
+		$this->assertNull( Staged_Copy_Repository::find_for_live( $this->live_id ) );
+		$this->assertSame( array(), $this->captured );
 	}
 
 	/**
-	 * A post type without revisions is not contained, because it could not be reviewed.
+	 * The kill switch does not let a copy be published by a status write, either.
 	 */
-	public function test_a_type_without_revisions_is_not_contained(): void {
+	public function test_the_kill_switch_does_not_release_the_copys_status(): void {
+		$staged_copy = $this->stage();
+
+		add_filter( 'staged_edits_is_enabled', '__return_false' );
+
+		wp_update_post( array( 'ID' => $staged_copy->ID, 'post_status' => 'publish' ) );
+
+		$this->assertSame( \StagedEdits\Status::NAME, $this->stored( $staged_copy->ID, 'post_status' ) );
+	}
+
+	/**
+	 * A write that also asks for another status is refused like any other.
+	 *
+	 * The requested status used to be read as "this is a transition, not an
+	 * edit", which let the edit through with it: `private` plus new content
+	 * wrote the content, and a second write of `publish` put it live.
+	 *
+	 * @dataProvider data_statuses_that_ride_along
+	 *
+	 * @param string $status The status the write asks for.
+	 */
+	public function test_a_write_that_also_changes_status_is_refused( string $status ): void {
+		$staged_copy = $this->stage();
+
+		$result = wp_update_post(
+			wp_slash(
+				array(
+					'ID'           => $this->live_id,
+					'post_status'  => $status,
+					'post_content' => self::INCOMING_CONTENT,
+				)
+			)
+		);
+
+		$this->assertSame( 0, $result );
+		$this->assertSame( 'publish', $this->stored( $this->live_id, 'post_status' ), 'A refused write is refused whole, status included.' );
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $staged_copy->ID, 'post_content' ) );
+		$this->assertCount( 1, $this->captured( 'staged_edits_write_blocked' ) );
+	}
+
+	/**
+	 * Statuses a write might carry alongside a staged field.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public function data_statuses_that_ride_along(): array {
+		return array(
+			'private' => array( 'private' ),
+			'draft'   => array( 'draft' ),
+			'pending' => array( 'pending' ),
+			'future'  => array( 'future' ),
+		);
+	}
+
+	/**
+	 * `future` with a date already past is an ordinary update, and is refused as one.
+	 *
+	 * Core turns that request back into `publish` after the guard's hook has
+	 * run, so the title landed on a post that never stopped being published.
+	 * `wp post update <id> --post_title=... --post_status=future` is the whole
+	 * reproduction, and Quick Edit sends the same thing when the browser's clock
+	 * is ahead of the site's.
+	 */
+	public function test_a_future_status_with_a_past_date_is_refused(): void {
+		$staged_copy = $this->stage();
+
+		$result = wp_update_post(
+			array(
+				'ID'          => $this->live_id,
+				'post_status' => 'future',
+				'post_title'  => 'Slipped past as a schedule',
+			)
+		);
+
+		$this->assertSame( 0, $result );
+		$this->assertSame( 'Meridian Active, Summer collection', $this->stored( $this->live_id, 'post_title' ) );
+		$this->assertSame( 'Meridian Active, Summer collection', $this->stored( $staged_copy->ID, 'post_title' ) );
+		$this->assertSame( 'publish', $this->stored( $this->live_id, 'post_status' ) );
+		$this->assertCount( 1, $this->captured( 'staged_edits_write_blocked' ) );
+	}
+
+	/**
+	 * A status change that carries no staged field still passes.
+	 *
+	 * What keeps unpublishing, scheduling, and trash working on a post with a
+	 * copy: the lock is on three fields, not on the post.
+	 */
+	public function test_a_status_change_alone_still_passes(): void {
+		$this->stage();
+
+		wp_update_post( array( 'ID' => $this->live_id, 'post_status' => 'private' ) );
+
+		$this->assertSame( 'private', $this->stored( $this->live_id, 'post_status' ) );
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
+		$this->assertSame( array(), $this->captured( 'staged_edits_write_blocked' ) );
+	}
+
+	/**
+	 * A first save asking for `future` with a past date stages, as the update it is.
+	 *
+	 * The same misreading on the other side of the rule: with no copy yet, it
+	 * let someone who cannot publish directly publish directly.
+	 */
+	public function test_a_first_save_with_a_past_future_date_stages(): void {
+		wp_set_current_user( $this->editor_id );
+
+		wp_update_post(
+			wp_slash(
+				array(
+					'ID'           => $this->live_id,
+					'post_status'  => 'future',
+					'post_content' => self::INCOMING_CONTENT,
+				)
+			)
+		);
+
+		$staged_copy = Staged_Copy_Repository::find_for_live( $this->live_id );
+
+		$this->assertInstanceOf( WP_Post::class, $staged_copy );
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
+		$this->assertSame( self::INCOMING_CONTENT, $this->stored( $staged_copy->ID, 'post_content' ) );
+	}
+
+	/**
+	 * Really scheduling a published post is still core's to do.
+	 *
+	 * A date in the future makes `future` a true status transition, which is
+	 * not a first save and stages nothing.
+	 */
+	public function test_a_first_save_that_really_schedules_is_not_staged(): void {
+		wp_set_current_user( $this->editor_id );
+
+		$when = gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS );
+
+		wp_update_post(
+			wp_slash(
+				array(
+					'ID'            => $this->live_id,
+					'post_status'   => 'future',
+					'post_date'     => get_date_from_gmt( $when ),
+					'post_date_gmt' => $when,
+					'post_content'  => self::INCOMING_CONTENT,
+				)
+			)
+		);
+
+		$this->assertSame( 'future', $this->stored( $this->live_id, 'post_status' ) );
+		$this->assertNull( Staged_Copy_Repository::find_for_live( $this->live_id ) );
+	}
+
+	/**
+	 * Turning revisions off does not release a copy that already exists.
+	 *
+	 * Revisions decide whether a copy may be created. Once one exists, a site
+	 * that later caps revisions at zero -- globally, per type, or per post --
+	 * has not made it stop existing.
+	 */
+	public function test_turning_revisions_off_does_not_release_an_existing_copy(): void {
+		$staged_copy = $this->stage();
+
+		add_filter( 'wp_revisions_to_keep', '__return_zero' );
+
+		$result = wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_title' => 'Revisions are off' ) ) );
+
+		$this->assertSame( 0, $result );
+		$this->assertSame( 'Meridian Active, Summer collection', $this->stored( $this->live_id, 'post_title' ) );
+		$this->assertSame( 'Meridian Active, Summer collection', $this->stored( $staged_copy->ID, 'post_title' ) );
+		$this->assertCount( 1, $this->captured( 'staged_edits_write_blocked' ) );
+	}
+
+	/**
+	 * A copy on a type without revisions is still a copy, and still holds the lock.
+	 *
+	 * Staging would never create one here. One that exists anyway -- the type
+	 * dropped revision support after it was made -- is contained like any other.
+	 */
+	public function test_a_copy_on_a_type_without_revisions_is_still_contained(): void {
 		register_post_type(
 			'staged_edits_norev',
 			array(
@@ -1131,7 +1332,7 @@ class Test_Write_Guard extends WP_UnitTestCase {
 		);
 
 		// Linked by hand: `can_establish()` would refuse this type, which is the
-		// point -- containment must not depend on a copy it would never create.
+		// point -- containment must not depend on whether a copy could be created.
 		$copy_id = self::factory()->post->create(
 			array(
 				'post_type'   => 'staged_edits_norev',
@@ -1144,7 +1345,8 @@ class Test_Write_Guard extends WP_UnitTestCase {
 
 		wp_update_post( wp_slash( array( 'ID' => $live_id, 'post_content' => self::INCOMING_CONTENT ) ) );
 
-		$this->assertSame( self::INCOMING_CONTENT, $this->stored( $live_id, 'post_content' ) );
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $live_id, 'post_content' ) );
+		$this->assertCount( 1, $this->captured( 'staged_edits_write_blocked' ) );
 
 		unregister_post_type( 'staged_edits_norev' );
 	}
@@ -1724,9 +1926,14 @@ class Test_Write_Guard_Staged_Copy_Status extends WP_UnitTestCase {
 class Test_Write_Guard_Autosave extends WP_UnitTestCase {
 
 	/**
-	 * An autosave write is not contained, even on a post with a staged copy.
+	 * A write to the published row is refused even from inside an autosave request.
+	 *
+	 * `DOING_AUTOSAVE` describes the request, not the write. Core's own autosave
+	 * of a published post writes a revision row and never reaches the published
+	 * one, so anything that does is somebody else's write -- an integration
+	 * hooked into the autosave -- and the copy holds the lock against it.
 	 */
-	public function test_an_autosave_write_bails(): void {
+	public function test_a_write_to_the_published_post_during_an_autosave_is_refused(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
 		$live_id = self::factory()->post->create(
@@ -1738,27 +1945,109 @@ class Test_Write_Guard_Autosave extends WP_UnitTestCase {
 
 		$staged_copy = Staged_Copy_Repository::establish( get_post( $live_id ) );
 
-		$fired = false;
+		$blocked = 0;
 
 		add_action(
-			'staged_edits_write_staged',
-			static function () use ( &$fired ): void {
-				$fired = true;
+			'staged_edits_write_blocked',
+			static function () use ( &$blocked ): void {
+				++$blocked;
 			}
 		);
 
-		if ( ! defined( 'DOING_AUTOSAVE' ) ) {
-			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Core's own constant, which core offers no other way to simulate: there is no wp_doing_autosave().
-			define( 'DOING_AUTOSAVE', true );
-		}
+		$this->doing_autosave();
 
-		wp_update_post( wp_slash( array( 'ID' => $live_id, 'post_content' => 'Launches in July.' ) ) );
+		$result = wp_update_post( wp_slash( array( 'ID' => $live_id, 'post_content' => 'Launches in July.' ) ) );
 
 		clean_post_cache( $live_id );
 		clean_post_cache( $staged_copy->ID );
 
-		$this->assertSame( 'Launches in July.', (string) get_post_field( 'post_content', $live_id ) );
+		$this->assertSame( 0, $result );
+		$this->assertSame( 'Launches in June.', (string) get_post_field( 'post_content', $live_id ) );
 		$this->assertSame( 'Launches in June.', (string) get_post_field( 'post_content', $staged_copy->ID ) );
-		$this->assertFalse( $fired );
+		$this->assertSame( 1, $blocked );
+	}
+
+	/**
+	 * Core's own autosave of a published post with a copy still works.
+	 *
+	 * It writes a revision row, which the guard has no reason to match. This is
+	 * the editor's crash recovery, and refusing it would be the lock reaching
+	 * past the three fields it is scoped to.
+	 */
+	public function test_an_ordinary_autosave_still_writes_its_revision(): void {
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+
+		wp_set_current_user( $user_id );
+
+		$live_id = self::factory()->post->create(
+			array(
+				'post_status'  => 'publish',
+				'post_author'  => $user_id,
+				'post_content' => 'Launches in June.',
+			)
+		);
+
+		Staged_Copy_Repository::establish( get_post( $live_id ) );
+
+		$this->doing_autosave();
+
+		require_once ABSPATH . 'wp-admin/includes/post.php';
+
+		$autosave_id = wp_create_post_autosave(
+			wp_slash(
+				array(
+					'post_ID'      => $live_id,
+					'post_type'    => 'post',
+					'post_title'   => get_post_field( 'post_title', $live_id ),
+					'post_content' => 'Typed but not saved.',
+					'post_excerpt' => '',
+				)
+			)
+		);
+
+		$this->assertIsInt( $autosave_id );
+		$this->assertGreaterThan( 0, $autosave_id );
+		$this->assertSame( 'Typed but not saved.', (string) get_post_field( 'post_content', $autosave_id ) );
+
+		clean_post_cache( $live_id );
+
+		$this->assertSame( 'Launches in June.', (string) get_post_field( 'post_content', $live_id ) );
+	}
+
+	/**
+	 * A first save during an autosave request stages nothing and publishes as core.
+	 *
+	 * With no copy there is nothing to protect, and staging text out of an
+	 * autosave request would stage words the author has not decided to keep.
+	 */
+	public function test_a_first_write_during_an_autosave_stages_nothing(): void {
+		$editor = get_user_by( 'id', self::factory()->user->create( array( 'role' => 'editor' ) ) );
+
+		wp_set_current_user( $editor->ID );
+
+		$live_id = self::factory()->post->create(
+			array(
+				'post_status'  => 'publish',
+				'post_content' => 'Launches in June.',
+			)
+		);
+
+		$this->doing_autosave();
+
+		wp_update_post( wp_slash( array( 'ID' => $live_id, 'post_content' => 'Launches in July.' ) ) );
+
+		$this->assertNull( Staged_Copy_Repository::find_for_live( $live_id ) );
+	}
+
+	/**
+	 * Marks the rest of this process as an autosave request.
+	 *
+	 * @return void
+	 */
+	private function doing_autosave(): void {
+		if ( ! defined( 'DOING_AUTOSAVE' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Core's own constant, which core offers no other way to simulate: there is no wp_doing_autosave().
+			define( 'DOING_AUTOSAVE', true );
+		}
 	}
 }

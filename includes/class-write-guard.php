@@ -51,8 +51,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * same warning for the same reason.
  *
  * The guard runs on every post write site-wide, so the predicate is ordered
- * cheapest first and reaches its one primary-key meta read only after six
- * cheaper questions have already said yes. It adds no queries.
+ * cheapest first and reaches its one primary-key meta read only for a write
+ * that changes a staged field of a published post. It adds no queries.
  *
  * Once that read comes back empty there is nothing to protect, and the guard
  * turns from containment to policy: `decide_first_write()` decides whether a
@@ -98,9 +98,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  * No filter exempts a caller from this. A filter that did would be the defect
  * this class exists to close, re-entered through a named door. The remedies are
  * to publish or discard the copy, which returns the post to its first-save
- * state, or to stop staging site-wide with `staged_edits_is_enabled`. The readme says
- * so where a site evaluating the plugin will read it, rather than where a site
- * running it will discover it.
+ * state. The kill switch is not one of them: `staged_edits_is_enabled` stops new
+ * staging and leaves every existing copy's lock standing, because a switch
+ * thrown during an incident should not also put unreviewed text within one
+ * save of going live. The readme says so where a site evaluating the plugin
+ * will read it, rather than where a site running it will discover it.
  */
 final class Write_Guard {
 
@@ -412,8 +414,11 @@ final class Write_Guard {
 	 * publish one that vanishes into a copy. There is one predicate, and this is
 	 * it.
 	 *
-	 * Ordered cheapest first, reaching its one primary-key meta read only
-	 * after six cheaper questions have already said yes.
+	 * Two questions, in this order: is this write refused because a copy
+	 * exists, and if there is no copy, should it start one. Everything that
+	 * decides whether staging *applies* -- the kill switch, revisions, an
+	 * autosave request, the status the write asks for -- belongs to the second
+	 * question and is asked only after the first has said no.
 	 *
 	 * @param array $postarr Slashed, sanitized post data.
 	 * @return array{decision: string, live: ?WP_Post, staged_copy: ?WP_Post, changed: array<string, string>, channel: string} The verdict.
@@ -427,7 +432,7 @@ final class Write_Guard {
 			'channel'     => '',
 		);
 
-		if ( self::$writing_staged_copy || ! is_enabled() ) {
+		if ( self::$writing_staged_copy ) {
 			return $verdict;
 		}
 
@@ -435,15 +440,6 @@ final class Write_Guard {
 		$live_id = isset( $postarr['ID'] ) ? (int) $postarr['ID'] : 0;
 
 		if ( $live_id <= 0 ) {
-			return $verdict;
-		}
-
-		/*
-		 * Autosave writes its own revision row and never touches the live post,
-		 * and diverting one would stage text the author has not decided to keep.
-		 * Core defines the constant and offers no `wp_doing_autosave()`.
-		 */
-		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
 			return $verdict;
 		}
 
@@ -464,14 +460,10 @@ final class Write_Guard {
 		 * REST-only `Field_Lock` never sees a WP-CLI or plugin write, and the
 		 * containment below only judges a write to a *published* post.
 		 *
-		 * Checked here, unconditionally, rather than folded into the revisions
-		 * gate that follows: that gate answers whether staging applies to the
-		 * *published* post's type, which is a different question from whether
-		 * this row -- already a staged copy -- may be given another status. A
-		 * staged copy's own type necessarily supports revisions already, since
-		 * that is `Staged_Copy_Repository::can_establish()`'s own precondition,
-		 * so the two checks never disagree; this one simply does not depend on
-		 * the other to be correct.
+		 * Checked here, ahead of everything that decides whether staging applies:
+		 * whether this row -- already a staged copy -- may be given another
+		 * status does not depend on the kill switch, on revisions, or on what
+		 * kind of request this is.
 		 *
 		 * `$live` here is the row `$postarr['ID']` names, which in this branch
 		 * is the staged copy itself, not the published post -- the same
@@ -493,30 +485,33 @@ final class Write_Guard {
 		}
 
 		/*
-		 * Revisions, not `staged_post_types()`. The two predicates answer
-		 * different questions and the difference is deliberate: `staged_post_types()`
-		 * is keyed on `show_in_rest` because that decides whether the
-		 * `rest_pre_insert_*` seam exists at all, while containment has to hold
-		 * for anything that already has a staged copy, whatever seam made it.
-		 * The narrower gate lives in `Staged_Copy_Repository::can_establish()`,
-		 * which only the no-copy branch consults.
+		 * Containment: does a staged copy already hold this post's next change?
 		 *
-		 * This also keeps revisions and attachments out by construction: neither
-		 * post type supports revisions, and attachments are filtered through
-		 * `wp_insert_attachment_data` rather than `wp_insert_post_data` anyway.
+		 * Asked before anything that decides whether staging *applies*, because
+		 * none of those questions bear on a copy that already exists. Each one
+		 * used to sit above this and each was a way around the lock:
+		 *
+		 * - The requested status. A write asking for `future`, `private`, or
+		 *   `draft` was waved through as a status transition, with its new title
+		 *   or content attached. Core even turns `future` with a past date back
+		 *   into `publish` after this hook has run. Only the *stored* status is
+		 *   read now: a published post with a copy refuses a change to its staged
+		 *   fields whatever status rides along. A write that changes the status
+		 *   alone still passes, which is what keeps trash, untrash, and
+		 *   unpublishing working.
+		 * - Revisions. Turning them off after a copy exists does not make the copy
+		 *   stop existing. `Staged_Copy_Repository::can_establish()` is where
+		 *   revisions decide whether a copy may be *created*.
+		 * - The kill switch. It stops staging; it does not release what is staged.
+		 * - `DOING_AUTOSAVE`. An autosave of a published post writes a revision
+		 *   row, which has its own ID and is not a published post, so it never
+		 *   matches here. A write to the published row itself is not an autosave,
+		 *   whatever request it was made from.
+		 *
+		 * Still ordered cheapest first: two string comparisons and an integer one
+		 * before the single primary-key meta read.
 		 */
-		if ( ! post_type_supports( $live->post_type, 'revisions' ) || ! wp_revisions_enabled( $live ) ) {
-			return $verdict;
-		}
-
-		/*
-		 * Both ends must be published. A status transition therefore bails here,
-		 * which is what exempts trash, untrash, and scheduling by construction
-		 * rather than by a list of special cases that could fall out of date.
-		 */
-		$target_status = isset( $postarr['post_status'] ) ? (string) $postarr['post_status'] : '';
-
-		if ( 'publish' !== $target_status || 'publish' !== $live->post_status ) {
+		if ( 'publish' !== $live->post_status ) {
 			return $verdict;
 		}
 
@@ -571,9 +566,70 @@ final class Write_Guard {
 			return $verdict;
 		}
 
+		/*
+		 * No staged copy, so nothing to contain. From here the question is
+		 * whether this write should *start* staging, and the exits containment
+		 * could not take apply again.
+		 *
+		 * Autosave writes its own revision row and never touches the live post,
+		 * and diverting one would stage text the author has not decided to keep.
+		 * Core defines the constant and offers no `wp_doing_autosave()`.
+		 */
+		if ( ! is_enabled() || ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) ) {
+			return $verdict;
+		}
+
+		/*
+		 * The write must leave the post published. A real status transition --
+		 * unpublishing, scheduling -- is core's to make and is not staged. The
+		 * status is read as core will resolve it, not as it was requested.
+		 */
+		if ( 'publish' !== self::effective_status( $postarr ) ) {
+			return $verdict;
+		}
+
 		// No staged copy yet, so nothing to contain: this is a first write, and
 		// what happens to it is a policy question rather than a containment one.
 		return self::decide_first_write( $verdict );
+	}
+
+	/**
+	 * The status this write will leave the post in, as core will resolve it.
+	 *
+	 * `wp_insert_post()` rewrites two requests after the hook the guard decides
+	 * on: `future` with a date that is not in the future becomes `publish`, and
+	 * `publish` with a date that is becomes `future`. Reading the requested
+	 * status alone let a title change through as "scheduling" when what core
+	 * went on to write was an ordinary update of a published post. Quick Edit
+	 * sends exactly that request when the browser's clock is ahead of the
+	 * site's.
+	 *
+	 * The date is resolved the way core resolves it at that point: the GMT
+	 * column if the write carries one, otherwise the local one converted, and
+	 * now if neither is set.
+	 *
+	 * @param array $postarr Slashed, sanitized post data.
+	 * @return string The status core will store, for the two statuses it rewrites; otherwise the one requested.
+	 */
+	private static function effective_status( array $postarr ): string {
+		$status = isset( $postarr['post_status'] ) ? (string) $postarr['post_status'] : '';
+
+		if ( 'publish' !== $status && 'future' !== $status ) {
+			return $status;
+		}
+
+		$unset    = array( '', '0000-00-00 00:00:00' );
+		$date_gmt = isset( $postarr['post_date_gmt'] ) ? (string) $postarr['post_date_gmt'] : '';
+
+		if ( in_array( $date_gmt, $unset, true ) ) {
+			$date     = isset( $postarr['post_date'] ) ? (string) $postarr['post_date'] : '';
+			$date_gmt = in_array( $date, $unset, true ) ? gmdate( 'Y-m-d H:i:s' ) : get_gmt_from_date( $date );
+		}
+
+		// Core's own comparison, to the same minute it rounds to.
+		$in_future = strtotime( $date_gmt ) - strtotime( gmdate( 'Y-m-d H:i:59' ) ) >= MINUTE_IN_SECONDS;
+
+		return $in_future ? 'future' : 'publish';
 	}
 
 	/**
