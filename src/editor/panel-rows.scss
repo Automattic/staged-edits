@@ -109,6 +109,23 @@
 }
 
 /**
+ * The same row on WordPress 7.2 and later.
+ *
+ * The Summary panel is drawn by DataForm there, and a row carries nothing that
+ * names its field. This one is found by what is inside it instead: the
+ * plugin's own field module (`modules/entity-fields.js`) renders the status of
+ * a staged copy with this class, so the selector keys on markup this plugin
+ * wrote rather than on core's label for the field, which is translated.
+ *
+ * Scoped to the fill's presence like the rule above. Without the fill, core's
+ * row stays, reads "Staged", and has no edit control.
+ */
+.editor-post-summary:has(.staged-edits-status-row)
+	.dataforms-layouts-panel__field-dropdown-anchor:has(.staged-edits-core-status) {
+	display: none;
+}
+
+/**
  * Core's trash button, superseded by the discard control.
  *
  * Same scoping, for the same reason, with a sharper edge: the control that comes
@@ -139,6 +156,10 @@
  * class at all, and both give the toggle the same `aria-label`.
  * `unstageable-fields.js`'s canary watches the `aria-label` selectors going
  * stale.
+ *
+ * None of this matches on WordPress 7.2 and later, where these rows are not
+ * hidden but never drawn: `includes/class-entity-fields.php` answers core's
+ * own per-record visibility check for each of them.
  */
 .editor-post-summary:has(.staged-edits-status-row)
 	.editor-post-panel__row:has(.editor-post-schedule__panel-dropdown),
