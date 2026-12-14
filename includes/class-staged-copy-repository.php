@@ -579,6 +579,32 @@ final class Staged_Copy_Repository {
 	}
 
 	/**
+	 * Moves a new copy's drift baseline to match the write that created it.
+	 *
+	 * The baseline is otherwise written once, at the fork, and never again.
+	 * This is the fork, still: one save that changes a staged field and another
+	 * field together creates the copy and, in the same call, really does modify
+	 * the published post -- the slug, say. The baseline was read before that
+	 * write and the post's modified time moves with it, so the copy was born
+	 * reporting drift against the very save that made it, and a scheduled
+	 * publish of it was refused for a change nobody else made.
+	 *
+	 * Only for a copy this request created, so a later write can never use it
+	 * to hide real drift.
+	 *
+	 * @param int    $staged_copy_id Staged copy post ID.
+	 * @param string $modified_gmt   The published post's GMT modified time after the creating write.
+	 * @return void
+	 */
+	public static function rebaseline( int $staged_copy_id, string $modified_gmt ): void {
+		if ( '' === $modified_gmt || ! self::created_by_this_request( $staged_copy_id ) ) {
+			return;
+		}
+
+		update_post_meta( $staged_copy_id, self::FORK_BASELINE_META, $modified_gmt );
+	}
+
+	/**
 	 * Copies the fields an editor cannot stage, so the staged copy reads as a
 	 * faithful copy of the live post.
 	 *

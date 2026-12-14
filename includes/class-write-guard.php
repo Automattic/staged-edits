@@ -981,6 +981,18 @@ final class Write_Guard {
 		if ( self::changes_nothing_else( $data, $live ) ) {
 			$data['post_modified']     = $live->post_modified;
 			$data['post_modified_gmt'] = $live->post_modified_gmt;
+		} elseif ( isset( self::$engaged[ $live_id ], $data['post_modified_gmt'] ) ) {
+			/*
+			 * This write really does modify the published post -- a slug, a
+			 * date, an author sent along with the staged fields -- so its
+			 * modified time moves, as it should. The copy it has just created
+			 * took its drift baseline from before the write, and would read
+			 * this save as somebody else's change. The baseline follows it.
+			 */
+			Staged_Copy_Repository::rebaseline(
+				self::$engaged[ $live_id ],
+				(string) wp_unslash( (string) $data['post_modified_gmt'] )
+			);
 		}
 
 		return $data;
