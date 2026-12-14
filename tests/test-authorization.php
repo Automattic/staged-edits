@@ -115,6 +115,106 @@ class Test_Authorization extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A revision of the staged copy, written the way a staged save writes one.
+	 *
+	 * @return int The revision ID.
+	 */
+	private function staged_revision(): int {
+		wp_update_post(
+			array(
+				'ID'           => $this->staged_copy_id,
+				'post_content' => 'Unreviewed staged text.',
+			)
+		);
+
+		$revision_id = wp_save_post_revision( $this->staged_copy_id );
+
+		if ( ! $revision_id ) {
+			$revisions   = wp_get_post_revisions( $this->staged_copy_id );
+			$revision_id = (int) array_key_first( $revisions );
+		}
+
+		$this->assertGreaterThan( 0, (int) $revision_id, 'The fixture wrote no revision.' );
+
+		return (int) $revision_id;
+	}
+
+	/**
+	 * Someone who cannot edit the published post cannot reach the copy's revisions.
+	 *
+	 * The copy was mapped onto the published post and its revisions were not.
+	 * Core resolves a revision to its parent and then applies the author rule,
+	 * which for a status that is not `publish` asks only for `edit_posts` --
+	 * and the copy carries the published post's author. So the author of a
+	 * post they can no longer edit could still read every staged revision by
+	 * ID, which is how XML-RPC's `wp.getPost` and the REST revisions route
+	 * address them.
+	 */
+	public function test_staged_revisions_are_no_easier_to_reach_than_the_copy(): void {
+		$revision_id = $this->staged_revision();
+
+		foreach ( array( 'read_post', 'edit_post', 'delete_post' ) as $cap ) {
+			$this->assertFalse(
+				user_can( $this->contributor_id, $cap, $revision_id ),
+				"The author reached a staged revision through {$cap}."
+			);
+		}
+	}
+
+	/**
+	 * Someone who can edit the published post can still reach them.
+	 */
+	public function test_an_editor_can_reach_staged_revisions(): void {
+		$revision_id = $this->staged_revision();
+
+		$this->assertTrue( user_can( $this->editor_id, 'read_post', $revision_id ) );
+		$this->assertTrue( user_can( $this->editor_id, 'edit_post', $revision_id ) );
+	}
+
+	/**
+	 * The REST revisions route refuses the author too.
+	 */
+	public function test_staged_revisions_are_refused_over_rest(): void {
+		$revision_id = $this->staged_revision();
+
+		wp_set_current_user( $this->contributor_id );
+
+		$collection = rest_get_server()->dispatch(
+			new \WP_REST_Request( 'GET', '/wp/v2/posts/' . $this->staged_copy_id . '/revisions' )
+		);
+		$single     = rest_get_server()->dispatch(
+			new \WP_REST_Request( 'GET', '/wp/v2/posts/' . $this->staged_copy_id . '/revisions/' . $revision_id )
+		);
+
+		$this->assertContains( $collection->get_status(), array( 401, 403 ) );
+		$this->assertContains( $single->get_status(), array( 401, 403 ) );
+	}
+
+	/**
+	 * Revisions of an ordinary post are left to core.
+	 */
+	public function test_revisions_of_other_posts_are_left_alone(): void {
+		$post_id = self::factory()->post->create(
+			array(
+				'post_status' => 'draft',
+				'post_author' => $this->contributor_id,
+			)
+		);
+
+		wp_update_post(
+			array(
+				'ID'           => $post_id,
+				'post_content' => 'A draft the contributor owns.',
+			)
+		);
+
+		$revision_id = (int) array_key_first( wp_get_post_revisions( $post_id ) );
+
+		$this->assertGreaterThan( 0, $revision_id );
+		$this->assertTrue( user_can( $this->contributor_id, 'edit_post', $revision_id ) );
+	}
+
+	/**
 	 * Someone who can edit the live post can act on its staged copy.
 	 */
 	public function test_editor_can_reach_the_staged_copy(): void {

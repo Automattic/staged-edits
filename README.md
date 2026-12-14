@@ -59,6 +59,8 @@ The question is answered per post: does this user hold `staged_edits_publish_dir
 get_role( 'editor' )->add_cap( 'staged_edits_publish_directly_posts' );
 ```
 
+**That includes network super admins.** On multisite, WordPress treats a super admin as holding every capability whether or not anything grants it. This one is the exception: a super admin stages like everyone else until the capability is granted to their role or their user, or the filter below answers `true` for them.
+
 Each post type has its own, built from the type's own publish capability, so a grant on posts is not silently a grant on pages: `publish_pages` gives `staged_edits_publish_directly_pages`, and a type declaring `capability_type => 'brief'` gives `staged_edits_publish_directly_briefs`.
 
 It is the plugin's own capability rather than the post type's `publish_posts`, which decided this until now, because the two answer different questions. `publish_posts` asks whether this user may put content in front of readers at all, and every editor and author holds it. This asks whether their ordinary save may go straight to readers with no staged copy in between. A site that installs this plugin has already said the answer is usually no, and a typo fix that does not need staging is a smaller exception than a role.
@@ -548,6 +550,7 @@ npm run build
 composer run phpcs   # WordPress VIP coding standards
 npm run lint:js
 npm run test:php     # PHPUnit
+npm run test:php:multisite   # the same suite as a network, where the super admin tests run
 npm run test:e2e     # Playwright, against the running wp-env
 npm test             # both
 npm run validate:integration  # the VIP Integration Center conformance check
