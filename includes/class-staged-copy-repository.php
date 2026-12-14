@@ -433,17 +433,6 @@ final class Staged_Copy_Repository {
 	}
 
 	/**
-	 * Removes both pointers.
-	 *
-	 * Cleared before the staged copy is deleted, never after: a pointer to a live
-	 * staged copy is a recoverable state, while a pointer to a deleted post blocks
-	 * editing under the fail-closed rule.
-	 *
-	 * @param int $live_id   Live post ID.
-	 * @param int $staged_copy_id Staged copy post ID.
-	 * @return void
-	 */
-	/**
 	 * The refusal every seam gives a write to a post that already has a copy.
 	 *
 	 * ## The `staged_edits_live_locked` error code is public contract
@@ -487,6 +476,17 @@ final class Staged_Copy_Repository {
 		);
 	}
 
+	/**
+	 * Removes both pointers.
+	 *
+	 * Cleared before the staged copy is deleted, never after: a pointer to a live
+	 * staged copy is a recoverable state, while a pointer to a deleted post blocks
+	 * editing under the fail-closed rule.
+	 *
+	 * @param int $live_id   Live post ID.
+	 * @param int $staged_copy_id Staged copy post ID.
+	 * @return void
+	 */
 	public static function unlink( int $live_id, int $staged_copy_id ): void {
 		if ( $live_id > 0 ) {
 			delete_post_meta( $live_id, self::STAGED_COPY_META );

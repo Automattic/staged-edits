@@ -8,7 +8,7 @@
  * core renders rather than from inside a component.
  *
  * The stylesheet is imported here because `wp-scripts` collects styles from the
- * entry's module graph into one `build/style-index.css`.
+ * entry's module graph into one `build/index.css`.
  */
 
 import './editor/panel-rows.scss';
