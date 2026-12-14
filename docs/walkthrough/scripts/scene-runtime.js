@@ -3,7 +3,7 @@
       const S = window.WT.scenes[CFG.scene];
       const L = window.WT.lines[CFG.line];
       const P = CFG.prefix;
-      const W = 1224, H = 765, S0 = W / 1440;
+      const W = 1440, H = 900, S0 = W / 1440;
       const T = (e) => {
         if (typeof e === "number") return e;
         const m = /^(cue:([a-z0-9']+)|line|end|start)\s*(([+-])\s*([0-9.]+))?$/i.exec(String(e).trim());
@@ -43,14 +43,15 @@
         shown[st] = el;
       };
 
-      tl.fromTo(stageEl(CFG.firstStage), { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.25, ease: "power2.out" }, 0);
-      tl.fromTo(id(P + "-kicker"), { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.1);
+      // The first window settles in; a view change slides the old one out and the
+      // new one in from the right, so a switch between views reads as a switch.
+      tl.fromTo(stageEl(CFG.firstStage), { opacity: 0, y: 18, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.32, ease: "expo.out" }, 0);
 
       const beats = CFG.beats.map((b) => ({ ...b, t: T(b.at) })).sort((a, b) => a.t - b.t);
       for (const b of beats) {
         if (b.show && b.show !== visible) {
-          tl.to(stageEl(visible), { opacity: 0, filter: "blur(8px)", duration: 0.15, ease: "power2.in" }, b.t);
-          tl.fromTo(stageEl(b.show), { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power2.out", immediateRender: false }, b.t + 0.08);
+          tl.to(stageEl(visible), { opacity: 0, x: -48, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, b.t);
+          tl.fromTo(stageEl(b.show), { opacity: 0, x: 90, filter: "blur(8px)" }, { opacity: 1, x: 0, filter: "blur(0px)", duration: 0.3, ease: "power3.out", immediateRender: false }, b.t + 0.1);
           visible = b.show;
         }
         if (b.frame) show(b.stage, b.frame, b.t);
@@ -82,11 +83,8 @@
           tl.fromTo(cursorEl(b.stage), { scale: 1 }, { scale: 0.85, duration: 0.08, yoyo: true, repeat: 1, transformOrigin: "2px 2px", immediateRender: false }, b.t);
         }
         if (b.hideCursor) tl.to(cursorEl(b.stage), { opacity: 0, duration: 0.15 }, b.t);
-        if (b.head != null) {
-          tl.fromTo(id(P + "-h" + b.head) + " .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.14, stagger: 0.07, ease: "power2.out", immediateRender: false }, b.t);
-        }
       }
       if (CFG.exit) {
-        tl.to([id(P + "-col"), ...CFG.stages.map(stageEl)], { opacity: 0, duration: 0.25, ease: "power3.in" }, S.duration - 0.3);
+        tl.to(CFG.stages.map(stageEl), { opacity: 0, duration: 0.25, ease: "power3.in" }, S.duration - 0.3);
       }
       window.__timelines[CFG.scene] = tl;

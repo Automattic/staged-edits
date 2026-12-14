@@ -10,13 +10,27 @@
 		"fadeOut": 2.5
 	},
 	"effects": {
-		"click-a": { "prompt": "A single soft, clean computer mouse click, close and dry, no reverb", "seconds": 0.5 },
-		"click-b": { "prompt": "One quiet trackpad click, short and crisp, dry studio recording", "seconds": 0.5 },
-		"impact": { "prompt": "A restrained, warm low cinematic impact with a short soft tail, elegant, not aggressive", "seconds": 2.0 }
+		"click-a": {
+			"prompt": "A single soft, clean computer mouse click, close and dry, no reverb",
+			"seconds": 0.5
+		},
+		"click-b": {
+			"prompt": "One quiet trackpad click, short and crisp, dry studio recording",
+			"seconds": 0.5
+		},
+		"impact": {
+			"prompt": "A restrained, warm low cinematic impact with a short soft tail, elegant, not aggressive",
+			"seconds": 2.0
+		}
 	},
 	"cues": [
-		{ "effect": "click", "scene": "a1-edit", "line": "a1-02", "at": "cue:save" },
-		{ "effect": "impact", "scene": "a2-turn", "line": "a2-01", "at": "cue:staged-0.1", "volume": 0.5 }
+		{
+			"effect": "impact",
+			"scene": "a2-turn",
+			"line": "a2-01",
+			"at": "cue:staged-0.1",
+			"volume": 0.5
+		}
 	],
 	"clickVolume": 0.6
 }

@@ -51,10 +51,7 @@ const html = `<template>
     @font-face { font-family: "Aktiv Grotesk"; src: url("assets/fonts/AktivGrotesk_Rg.ttf"); font-weight: 400; }
     @font-face { font-family: "Aktiv Grotesk"; src: url("assets/fonts/AktivGrotesk_Bd.ttf"); font-weight: 700; }
     #root { position: absolute; inset: 0; background: #f5f2f1; font-family: "Aktiv Grotesk", sans-serif; color: #13191e; }
-    #root .kicker { position: absolute; left: 96px; top: 96px; font-size: 28px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #9a6014; }
-    #root .headline { position: absolute; left: 96px; top: 140px; font-size: 64px; font-weight: 700; line-height: 1.08; letter-spacing: -0.015em; }
-    #root .headline .gold { color: #9a6014; }
-    #root .term { position: absolute; left: 96px; top: 256px; width: 1728px; height: 728px; border-radius: 16px; overflow: hidden; background: #13191e; box-shadow: 0 2px 4px rgba(0,0,0,0.06), 0 24px 48px rgba(0,0,0,0.14); }
+    #root .term { position: absolute; left: 96px; top: 176px; width: 1728px; height: 728px; border-radius: 16px; overflow: hidden; background: #13191e; box-shadow: 0 2px 4px rgba(0,0,0,0.06), 0 24px 48px rgba(0,0,0,0.14); }
     #root .tbar { height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 20px; border-bottom: 1px solid #514e4d; }
     #root .tbar i { width: 12px; height: 12px; border-radius: 50%; background: #514e4d; }
     #root .tbar span { margin-left: 14px; font-size: 28px; color: #bfbcbb; }
@@ -66,11 +63,9 @@ const html = `<template>
     #root .bar-hl { position: absolute; left: 24px; width: 1680px; height: 40px; background: rgba(216, 164, 95, 0.2); border-left: 4px solid #d8a45f; opacity: 0; }
     #root .out { opacity: 0; }
     #root #cli-b { opacity: 0; }
-    #root .flag { position: absolute; right: 96px; top: 180px; padding: 8px 14px; border-radius: 8px; background: #ffe2c2; color: #13191e; font-size: 28px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0; }
+    #root .flag { position: absolute; right: 120px; top: 186px; padding: 8px 14px; border-radius: 8px; background: #ffe2c2; color: #13191e; font-size: 28px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0; }
   </style>
   <div id="root" data-composition-id="a3-cli" data-width="1920" data-height="1080">
-    <div id="cli-kicker" class="kicker">WP-CLI</div>
-    <div id="cli-head" class="headline">From the <span class="gold">command line</span>.</div>
     <div id="cli-flag" class="flag">Output trimmed</div>
     <div id="cli-term" class="term">
       <div class="tbar"><i></i><i></i><i></i><span>Terminal, wp-env</span></div>
@@ -99,8 +94,6 @@ const html = `<template>
         tl.to(sel + " .ch", { opacity: 1, duration: 0.01, stagger: { amount: t1 - t0 } }, t0);
       };
       tl.fromTo("#cli-term", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "expo.out" }, 0);
-      tl.fromTo("#cli-kicker", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.1);
-      tl.fromTo("#cli-head", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2 }, L.start);
       // The list: typed, then printed at once, as a terminal does.
       type("#cli-a-cmd", 0.35, C.command + 0.2);
       tl.set("#cli-a-out", { opacity: 1 }, C.command + 0.35);
@@ -118,7 +111,7 @@ const html = `<template>
       tl.fromTo("#cli-b-bar-schedule", { opacity: 0 }, { opacity: 1, duration: 0.2 }, C.schedule);
       tl.fromTo("#cli-b-bar-publish", { opacity: 0 }, { opacity: 1, duration: 0.2 }, C.publish);
       tl.fromTo("#cli-b-bar-repair", { opacity: 0 }, { opacity: 1, duration: 0.2 }, C.repair);
-      tl.to(["#cli-term", "#cli-kicker", "#cli-head"], { opacity: 0, duration: 0.25, ease: "power3.in" }, S.duration - 0.3);
+      tl.to("#cli-term", { opacity: 0, duration: 0.25, ease: "power3.in" }, S.duration - 0.3);
       window.__timelines["a3-cli"] = tl;
     })();
   </script>

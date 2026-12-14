@@ -2,91 +2,32 @@
 	"scene": "a3-review",
 	"line": "a3-02",
 	"prefix": "a3r",
-	"kicker": "Staged Edits",
-	"headline": [
-		"Review it in",
-		"WordPress’s *own* view."
-	],
 	"stages": [
 		{
 			"id": "sb",
-			"label": "The staged copy",
-			"plates": [
-				{
-					"still": "a3-sidebar",
-					"alt": "The staged copy with its Summary panel"
-				}
-			],
+			"kind": "admin",
+			"url": "northgatedaily.com/wp-admin",
+			"label": "Staged copy",
+			"cursor": { "label": "Editor" },
+			"plates": [ { "still": "a3-sidebar", "alt": "The staged copy with its Summary panel" } ],
 			"initial": "a3-sidebar",
-			"cam0": {
-				"z": 1.5,
-				"focus": "a3.boxes.a3Sidebar.statusRow",
-				"dx": -150
-			}
+			"cam0": { "z": 1.5, "focus": "a3.boxes.a3Sidebar.statusRow", "dx": -150 }
 		},
 		{
 			"id": "rv",
-			"label": "Revisions view",
-			"plates": [
-				{
-					"still": "a3-review",
-					"alt": "WordPress's revisions view with the changed block marked"
-				}
-			],
+			"kind": "admin",
+			"url": "northgatedaily.com/wp-admin",
+			"label": "Revisions",
+			"plates": [ { "still": "a3-review", "alt": "WordPress's revisions view with the changed block marked" } ],
 			"initial": "a3-review"
 		}
 	],
 	"beats": [
-		{
-			"at": 0.15,
-			"head": 0
-		},
-		{
-			"at": "cue:review-0.6",
-			"stage": "sb",
-			"callout": "a3.boxes.a3Sidebar.statusRow",
-			"pad": 6,
-			"until": "cue:review+0.2"
-		},
-		{
-			"at": "cue:review-0.7",
-			"stage": "sb",
-			"cursor": {
-				"from": {
-					"box": "a3.boxes.a3Sidebar.statusRow",
-					"dx": -200,
-					"dy": 90
-				},
-				"to": "a3.boxes.a3Sidebar.stagedLink"
-			}
-		},
-		{
-			"at": "cue:review",
-			"stage": "sb",
-			"click": true
-		},
-		{
-			"at": "cue:review+0.2",
-			"show": "rv"
-		},
-		{
-			"at": "cue:revisions",
-			"head": 1
-		},
-		{
-			"at": "cue:revisions",
-			"stage": "rv",
-			"cam": {
-				"z": 1.35,
-				"focus": "a3.boxes.a3Review.modified",
-				"dy": -40
-			}
-		},
-		{
-			"at": "cue:marked",
-			"stage": "rv",
-			"callout": "a3.boxes.a3Review.modified",
-			"pad": 14
-		}
+		{ "at": "cue:review-0.6", "stage": "sb", "callout": "a3.boxes.a3Sidebar.statusRow", "pad": 8, "until": "cue:review+0.2" },
+		{ "at": "cue:review-0.7", "stage": "sb", "cursor": { "from": { "box": "a3.boxes.a3Sidebar.statusRow", "dx": -200, "dy": 90 }, "to": "a3.boxes.a3Sidebar.stagedLink" } },
+		{ "at": "cue:review", "stage": "sb", "click": true },
+		{ "at": "cue:review+0.2", "show": "rv" },
+		{ "at": "cue:revisions", "stage": "rv", "cam": { "z": 1.35, "focus": "a3.boxes.a3Review.modified", "dy": -40 } },
+		{ "at": "cue:marked", "stage": "rv", "callout": "a3.boxes.a3Review.modified", "pad": 16 }
 	]
 }

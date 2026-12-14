@@ -1,0 +1,46 @@
+<template>
+  <style>
+    @font-face { font-family: "Aktiv Grotesk"; src: url("assets/fonts/AktivGrotesk_Rg.ttf"); font-weight: 400; }
+    @font-face { font-family: "Aktiv Grotesk"; src: url("assets/fonts/AktivGrotesk_Bd.ttf"); font-weight: 700; }
+    #root { position: absolute; inset: 0; background: #13191e; font-family: "Aktiv Grotesk", sans-serif; color: #fbfbfb; }
+    #root .btn { position: absolute; display: block; left: 808px; top: 436px; width: 304px; height: 208px; border-radius: 20px; }
+    #root .word { position: absolute; top: 460px; font-size: 128px; font-weight: 700; letter-spacing: -0.025em; line-height: 1; opacity: 0; }
+    #root .stage { position: absolute; left: 240px; top: 64px; width: 1440px; height: 952px; border-radius: 16px; overflow: hidden; background: #fcfafa; border: 1px solid #514e4d; box-shadow: 0 2px 4px rgba(0,0,0,0.2), 0 24px 48px rgba(0,0,0,0.4); opacity: 0; }
+    #root .bar { position: relative; height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 20px; background: #fcfafa; border-bottom: 1px solid #d7d4d3; color: #13191e; }
+    #root .bar i { width: 12px; height: 12px; border-radius: 50%; background: #d7d4d3; }
+    #root .bar .url { margin-left: auto; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 18px; border-radius: 16px; font-size: 22px; white-space: nowrap; background: #f0eeec; color: #6a6766; }
+    #root .bar .url svg { width: 14px; height: 16px; }
+    #root .bar .lbl { margin-left: auto; font-size: 28px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; color: #3e6859; }
+    #root .viewport { position: relative; width: 1440px; height: 900px; overflow: hidden; background: #fff; }
+    #root .viewport img { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; }
+  </style>
+  <div id="root" data-composition-id="a1-open" data-width="1920" data-height="1080">
+    <img id="a1o-btn" class="btn" src="captures/crops/save-stock.png" alt="WordPress's Save button" />
+    <span id="a1o-eq" class="word" style="left: 842px">=</span>
+    <span id="a1o-pub" class="word" style="left: 952px; color: #d8a45f">publish</span>
+    <div id="a1o-site" class="stage">
+      <div class="bar"><i></i><i></i><i></i><span class="url" data-layout-ignore><svg viewBox="0 0 14 16" aria-hidden="true"><rect x="1" y="7" width="12" height="8" rx="2" fill="currentColor"/><path d="M4 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>northgatedaily.com/bridge-reopens</span><span class="lbl">Live site</span></div>
+      <div class="viewport"><img src="captures/site-before.png" alt="The published post as readers see it" /></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      // The problem in one line, first: the real Save button, "= publish", then
+      // the post it is about, already live.
+      const S = window.WT.scenes["a1-open"];
+      const L = window.WT.lines["a1-01"];
+      const tl = gsap.timeline({ paused: true });
+      tl.set("#a1o-btn", { transformOrigin: "50% 50%" }, 0);
+      tl.fromTo("#a1o-btn", { scale: 0.92 }, { scale: 1, duration: 0.5, ease: "expo.out" }, 0);
+      // "…also meant publish": the button makes room, the word lands beside it.
+      tl.to("#a1o-btn", { x: -308, duration: 0.5, ease: "power3.inOut" }, L.cues.publish - 0.35);
+      tl.fromTo("#a1o-eq", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18 }, L.cues.publish - 0.2);
+      tl.fromTo("#a1o-pub", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, L.cues.publish);
+      // "…a post that's already live": the live site, in the reader's browser.
+      tl.to(["#a1o-btn", "#a1o-eq", "#a1o-pub"], { opacity: 0, filter: "blur(8px)", duration: 0.22, ease: "power2.in" }, L.cues.live - 0.55);
+      tl.fromTo("#a1o-site", { opacity: 0, y: 24, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.4, ease: "expo.out" }, L.cues.live - 0.35);
+      tl.to("#a1o-site", { opacity: 0, duration: 0.25, ease: "power3.in" }, S.duration - 0.3);
+      window.__timelines["a1-open"] = tl;
+    })();
+  </script>
+</template>

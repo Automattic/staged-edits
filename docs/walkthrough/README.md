@@ -35,6 +35,11 @@ capture/setup.sh
 node capture/act1.mjs && node capture/act2.mjs && capture/crops.sh
 node capture/act3.mjs         # Act 2's payoff and Act 3, one continuous real session
 
+#    The reader's view is the brand team's "Northgate Daily" live-site mockup, rebuilt as
+#    capture/mockup.html and rendered in each text state the film shows. Needs Lora and Inter
+#    (OFL, from Google Fonts) in assets/fonts; no wp-env.
+node capture/mockup.mjs
+
 # 3. Scenes from shot lists, narration, sound, then timing.
 node scripts/scenes.mjs       # scenes/*.json -> compositions/ (after any recapture)
 node scripts/cli-scene.mjs    # the WP-CLI scene, from the captured output
@@ -64,14 +69,18 @@ ending lands on the last frame) and a click one frame after every on-screen clic
 voice or a line is `scripts/narrate.sh` then `node scripts/build.mjs`; no scene holds a
 narration time.
 
-Scenes after the turn are generated from `scenes/*.json` shot lists by `scripts/scenes.mjs`
+Every UI scene is generated from a `scenes/*.json` shot list by `scripts/scenes.mjs`
 (runtime in `scripts/scene-runtime.js`, styles in `scripts/scene.css`): edit the spec, not the
-generated HTML. Act 1, the title and the button morph are hand-written compositions.
+generated HTML. A stage is one window; its `kind` ("site" or "admin") picks the chrome that says
+which view this is, and `cursor.label` names who is acting. The opening card, the title and the
+button morph are hand-written compositions.
 
 ## What is real and what is not
 
-Every product screen is a screenshot of this plugin, or of stock WordPress, running in wp-env.
-The demo content (Northgate Daily, the bridge story, the colleague Jordan Lee) is fictional. The
-pointer is drawn over the captures to show where a real click happened. Where something shown is
-not exactly what the capture held, the frame says so (the CLI scene's *Output trimmed*).
-[SCRIPT.md](SCRIPT.md) lists all of it.
+Every editor screen is a screenshot of this plugin, or of stock WordPress, running in wp-env.
+The reader's view of the live site is a mockup (the brand team's Northgate Daily design, rendered
+from `capture/mockup.html` with the same article text). The demo content (Northgate Daily, the
+bridge story, the colleague Jordan Lee) is fictional. The window chrome, the labelled pointer and
+the highlight rings are drawn over the captures; the captures themselves are untouched. Where
+something shown is not exactly what the capture held, the frame says so (the CLI scene's
+*Output trimmed*). [SCRIPT.md](SCRIPT.md) lists all of it.

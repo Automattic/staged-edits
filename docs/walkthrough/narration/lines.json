@@ -12,8 +12,9 @@
 	},
 	"scenes": [
 		{
-			"id": "a1-live",
-			"act": 1
+			"id": "a1-open",
+			"act": 1,
+			"tail": 1.5
 		},
 		{
 			"id": "a1-edit",
@@ -21,12 +22,8 @@
 		},
 		{
 			"id": "a1-reader",
-			"act": 1
-		},
-		{
-			"id": "a1-gap",
 			"act": 1,
-			"tail": 0.9
+			"tail": 0.8
 		},
 		{
 			"id": "a2-turn",
@@ -80,45 +77,31 @@
 	"lines": [
 		{
 			"id": "a1-01",
-			"scene": "a1-live",
-			"text": "This post is already live, and it needs a change. In WordPress, the moment you save, every reader sees it.",
+			"scene": "a1-open",
+			"text": "Until now, Save also meant publish, which makes it hard to save work-in-progress updates to a post that's already live.",
 			"cues": [
-				"change",
 				"save",
-				"reader"
+				"publish",
+				"live"
 			]
 		},
 		{
 			"id": "a1-02",
 			"scene": "a1-edit",
-			"text": "An editor starts an update. The date isn't confirmed yet, so they leave a note to check it, and save to keep their place.",
+			"text": "An editor starts an update, leaves a note to check the date, and saves to keep their place.",
 			"cues": [
 				"update",
 				"note",
-				"save"
+				"saves"
 			]
 		},
 		{
 			"id": "a1-03",
 			"scene": "a1-reader",
-			"text": "And that's what readers get: the unconfirmed date, and the note, on the published post.",
+			"text": "Every reader gets it, on the published post.",
 			"cues": [
-				"readers",
-				"note",
+				"reader",
 				"published"
-			]
-		},
-		{
-			"id": "a1-04",
-			"scene": "a1-gap",
-			"text": "Preview only shows the editor's own screen. There's no saved version anyone can review first. In WordPress, saving is publishing.",
-			"cues": [
-				"preview",
-				"screen",
-				"saved",
-				"review",
-				"saving",
-				"publishing"
 			]
 		},
 		{

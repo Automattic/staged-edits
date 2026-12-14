@@ -2,124 +2,29 @@
 	"scene": "a3-copy",
 	"line": "a3-01",
 	"prefix": "a3c",
-	"kicker": "Staged Edits",
-	"headline": [
-		"Finish it",
-		"on the *copy*."
-	],
 	"stages": [
 		{
 			"id": "ed",
-			"label": "The staged copy",
-			"plates": [
-				{
-					"seq": "a3-edit"
-				}
-			],
+			"kind": "admin",
+			"url": "northgatedaily.com/wp-admin",
+			"label": "Staged copy",
+			"cursor": { "label": "Editor" },
+			"plates": [ { "seq": "a3-edit" } ],
 			"initial": "a3-edit#1"
 		}
 	],
 	"beats": [
-		{
-			"at": 0.15,
-			"head": 0
-		},
-		{
-			"at": "cue:private-0.3",
-			"stage": "ed",
-			"cam": {
-				"z": 1.45,
-				"focus": "a3.boxes.a2sLanded.notice",
-				"dx": -260,
-				"dy": 160
-			}
-		},
-		{
-			"at": "cue:private",
-			"stage": "ed",
-			"callout": "a3.boxes.a2sLanded.notice",
-			"pad": 2,
-			"until": "cue:confirmed-0.6"
-		},
-		{
-			"at": "cue:private",
-			"head": 1
-		},
-		{
-			"at": "cue:confirmed-0.5",
-			"stage": "ed",
-			"cam": {
-				"z": 1.5,
-				"focus": "a3.boxes.a3Edit.para",
-				"dy": 40
-			}
-		},
-		{
-			"at": "cue:confirmed",
-			"stage": "ed",
-			"frame": "a3-edit#@a3EditSelected"
-		},
-		{
-			"at": "cue:finishes-0.1",
-			"stage": "ed",
-			"step": [
-				"a3-edit#@a3EditSelected+1",
-				"a3-edit#@a3EditTyped"
-			],
-			"until": "cue:saves-0.7"
-		},
-		{
-			"at": "cue:saves-0.75",
-			"stage": "ed",
-			"cam": {
-				"z": 1.5,
-				"focus": "a3.boxes.a3Edit.save",
-				"dx": -260,
-				"dy": 200,
-				"dur": 0.55
-			}
-		},
-		{
-			"at": "cue:saves-0.7",
-			"stage": "ed",
-			"cursor": {
-				"from": {
-					"box": "a3.boxes.a3Edit.para",
-					"dx": 150
-				},
-				"to": "a3.boxes.a3Edit.save"
-			}
-		},
-		{
-			"at": "cue:saves-0.2",
-			"stage": "ed",
-			"frame": "a3-edit#@a3EditHover"
-		},
-		{
-			"at": "cue:saves",
-			"stage": "ed",
-			"frame": "a3-edit#@a3EditClick",
-			"click": true
-		},
-		{
-			"at": "cue:saves+0.4",
-			"stage": "ed",
-			"frame": "a3-edit#@a3EditSaved",
-			"hideCursor": true
-		},
-		{
-			"at": "cue:saves+0.35",
-			"stage": "ed",
-			"cam": {
-				"z": 1.6,
-				"focus": "a3.boxes.a3Edit.snackbar",
-				"dy": -140
-			}
-		},
-		{
-			"at": "cue:stays-0.2",
-			"stage": "ed",
-			"callout": "a3.boxes.a3Edit.snackbar"
-		}
+		{ "at": "cue:private-0.3", "stage": "ed", "cam": { "z": 1.45, "focus": "a3.boxes.a2sLanded.notice", "dx": -260, "dy": 160 } },
+		{ "at": "cue:private", "stage": "ed", "callout": "a3.boxes.a2sLanded.notice", "pad": 4, "until": "cue:confirmed-0.6" },
+		{ "at": "cue:confirmed-0.5", "stage": "ed", "cam": { "z": 1.5, "focus": "a3.boxes.a3Edit.para", "dy": 40 } },
+		{ "at": "cue:confirmed", "stage": "ed", "frame": "a3-edit#@a3EditSelected" },
+		{ "at": "cue:finishes-0.1", "stage": "ed", "step": [ "a3-edit#@a3EditSelected+1", "a3-edit#@a3EditTyped" ], "until": "cue:saves-0.7" },
+		{ "at": "cue:saves-0.75", "stage": "ed", "cam": { "z": 1.5, "focus": "a3.boxes.a3Edit.save", "dx": -260, "dy": 200, "dur": 0.55 } },
+		{ "at": "cue:saves-0.7", "stage": "ed", "cursor": { "from": { "box": "a3.boxes.a3Edit.para", "dx": 150 }, "to": "a3.boxes.a3Edit.save" } },
+		{ "at": "cue:saves-0.2", "stage": "ed", "frame": "a3-edit#@a3EditHover" },
+		{ "at": "cue:saves", "stage": "ed", "frame": "a3-edit#@a3EditClick", "click": true },
+		{ "at": "cue:saves+0.4", "stage": "ed", "frame": "a3-edit#@a3EditSaved", "hideCursor": true },
+		{ "at": "cue:saves+0.35", "stage": "ed", "cam": { "z": 1.6, "focus": "a3.boxes.a3Edit.snackbar", "dy": -140 } },
+		{ "at": "cue:stays-0.2", "stage": "ed", "callout": "a3.boxes.a3Edit.snackbar" }
 	]
 }

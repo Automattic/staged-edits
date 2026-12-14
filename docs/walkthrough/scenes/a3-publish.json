@@ -2,15 +2,15 @@
 	"scene": "a3-publish",
 	"line": "a3-04",
 	"prefix": "a3p",
-	"kicker": "Staged Edits",
-	"headline": [
-		"Confirm,",
-		"then *publish*."
-	],
 	"stages": [
 		{
 			"id": "ed",
-			"label": "The editor, on the staged copy",
+			"kind": "admin",
+			"url": "northgatedaily.com/wp-admin",
+			"label": "Staged copy",
+			"cursor": {
+				"label": "Editor"
+			},
 			"plates": [
 				{
 					"still": "a3-refused"
@@ -27,37 +27,29 @@
 		},
 		{
 			"id": "rd",
-			"label": "Reader’s view, logged out",
+			"kind": "site",
+			"url": "northgatedaily.com/bridge-reopens",
+			"label": "Live site",
 			"plates": [
 				{
-					"still": "a3-reader-published",
-					"alt": "The published post with the confirmed update"
+					"still": "site-confirmed",
+					"alt": "The published post with the confirmed update, filed under Transportation"
 				}
 			],
-			"initial": "a3-reader-published",
+			"initial": "site-confirmed",
 			"cam0": {
 				"z": 1.5,
-				"focus": "a3.boxes.a3-reader-published.paragraphs.0",
-				"dy": -10
-			},
-			"chips": [
-				{
-					"text": "Confirmed update live",
-					"kind": "green"
-				}
-			]
+				"focus": "site.boxes.confirmed.update",
+				"dy": -40
+			}
 		}
 	],
 	"beats": [
 		{
-			"at": 0.15,
-			"head": 0
-		},
-		{
 			"at": "line+0.2",
 			"stage": "ed",
 			"callout": "a3.boxes.a3Refused.notice",
-			"pad": 4,
+			"pad": 6,
 			"until": "cue:confirm-0.5"
 		},
 		{
@@ -70,10 +62,6 @@
 				},
 				"to": "a3.boxes.a3Refused.overwrite"
 			}
-		},
-		{
-			"at": "cue:confirm",
-			"head": 1
 		},
 		{
 			"at": "cue:confirm+0.05",
@@ -96,18 +84,19 @@
 			}
 		},
 		{
+			"at": "cue:confirm+0.8",
+			"stage": "ed",
+			"callout": "a3.boxes.a3Published.snackbar",
+			"until": "cue:live-0.2"
+		},
+		{
 			"at": "cue:live-0.15",
 			"show": "rd"
 		},
 		{
-			"at": "cue:live+0.2",
-			"stage": "rd",
-			"callout": "a3.boxes.a3-reader-published.paragraphs.0"
-		},
-		{
 			"at": "cue:live+0.4",
 			"stage": "rd",
-			"chip": 0
+			"callout": "site.boxes.confirmed.p1"
 		}
 	]
 }

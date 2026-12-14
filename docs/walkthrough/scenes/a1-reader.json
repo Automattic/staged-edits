@@ -1,0 +1,37 @@
+{
+	"scene": "a1-reader",
+	"line": "a1-03",
+	"prefix": "a1r",
+	"stages": [
+		{
+			"id": "rd",
+			"kind": "site",
+			"url": "northgatedaily.com/bridge-reopens",
+			"label": "Live site",
+			"plates": [
+				{
+					"still": "site-note",
+					"alt": "The published post carrying the unconfirmed date and the bracketed note"
+				}
+			],
+			"initial": "site-note"
+		}
+	],
+	"beats": [
+		{
+			"at": 0.35,
+			"stage": "rd",
+			"cam": {
+				"z": 1.5,
+				"focus": "site.boxes.note.update",
+				"dy": -40,
+				"dur": 0.9
+			}
+		},
+		{
+			"at": "cue:reader+0.4",
+			"stage": "rd",
+			"callout": "site.boxes.note.p1"
+		}
+	]
+}

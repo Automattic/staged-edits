@@ -2,142 +2,37 @@
 	"scene": "a2-stage",
 	"line": "a2-03",
 	"prefix": "a2s",
-	"kicker": "With Staged Edits",
-	"headline": [
-		"Same change.",
-		"Nothing *published*."
-	],
 	"stages": [
 		{
 			"id": "ed",
-			"label": "Editor, with Staged Edits active",
-			"plates": [
-				{
-					"seq": "a2s-edit"
-				}
-			],
+			"kind": "admin",
+			"url": "northgatedaily.com/wp-admin",
+			"label": "Editor",
+			"cursor": { "label": "Editor" },
+			"plates": [ { "seq": "a2s-edit" } ],
 			"initial": "a2s-edit#1"
 		},
 		{
 			"id": "rd",
-			"label": "Reader’s view, logged out",
-			"plates": [
-				{
-					"still": "a2s-reader-after",
-					"alt": "The published post, unchanged"
-				}
-			],
-			"initial": "a2s-reader-after",
-			"cam0": {
-				"z": 1.6,
-				"focus": "a3.boxes.a2s-reader-after.paragraphs.0",
-				"dy": 36
-			},
-			"chips": [
-				{
-					"text": "Published post unchanged",
-					"kind": "green"
-				}
-			]
+			"kind": "site",
+			"url": "northgatedaily.com/bridge-reopens",
+			"label": "Live site",
+			"plates": [ { "still": "site-before", "alt": "The published post, unchanged" } ],
+			"initial": "site-before",
+			"cam0": { "z": 1.6, "focus": "site.boxes.before.p1", "dy": 36 }
 		}
 	],
 	"beats": [
-		{
-			"at": 0.15,
-			"head": 0
-		},
-		{
-			"at": 0.1,
-			"stage": "ed",
-			"cam": {
-				"z": 1.5,
-				"focus": "a3.boxes.a2sEdit.newPara",
-				"dy": 40,
-				"dur": 0.6
-			}
-		},
-		{
-			"at": 0.25,
-			"stage": "ed",
-			"step": [
-				"a2s-edit#2",
-				"a2s-edit#@a2sTypingEnd"
-			],
-			"until": "cue:staged-0.9"
-		},
-		{
-			"at": "cue:staged-0.85",
-			"stage": "ed",
-			"cam": {
-				"z": 1.5,
-				"focus": "a3.boxes.a2sEdit.button",
-				"dx": -260,
-				"dy": 200,
-				"dur": 0.55
-			}
-		},
-		{
-			"at": "cue:staged-0.8",
-			"stage": "ed",
-			"cursor": {
-				"from": {
-					"box": "a3.boxes.a2sEdit.newPara",
-					"dx": 120
-				},
-				"to": "a3.boxes.a2sEdit.button"
-			}
-		},
-		{
-			"at": "cue:staged-0.2",
-			"stage": "ed",
-			"frame": "a2s-edit#@a2sHover"
-		},
-		{
-			"at": "cue:staged",
-			"stage": "ed",
-			"frame": "a2s-edit#@a2sClick",
-			"click": true
-		},
-		{
-			"at": "cue:staged+0.35",
-			"stage": "ed",
-			"frame": "a2s-edit#@a2sLanded",
-			"hideCursor": true
-		},
-		{
-			"at": "cue:staged+0.3",
-			"stage": "ed",
-			"cam": {
-				"z": 1.45,
-				"focus": "a3.boxes.a2sLanded.notice",
-				"dx": -260,
-				"dy": 160
-			}
-		},
-		{
-			"at": "cue:staged+0.6",
-			"stage": "ed",
-			"callout": "a3.boxes.a2sLanded.notice",
-			"pad": 2,
-			"until": "cue:exactly-0.4"
-		},
-		{
-			"at": "cue:exactly-0.3",
-			"show": "rd"
-		},
-		{
-			"at": "cue:exactly",
-			"head": 1
-		},
-		{
-			"at": "cue:exactly+0.3",
-			"stage": "rd",
-			"callout": "a3.boxes.a2s-reader-after.paragraphs.0"
-		},
-		{
-			"at": "cue:exactly+0.5",
-			"stage": "rd",
-			"chip": 0
-		}
+		{ "at": 0.1, "stage": "ed", "cam": { "z": 1.5, "focus": "a3.boxes.a2sEdit.newPara", "dy": 40, "dur": 0.6 } },
+		{ "at": 0.25, "stage": "ed", "step": [ "a2s-edit#2", "a2s-edit#@a2sTypingEnd" ], "until": "cue:staged-0.9" },
+		{ "at": "cue:staged-0.85", "stage": "ed", "cam": { "z": 1.5, "focus": "a3.boxes.a2sEdit.button", "dx": -260, "dy": 200, "dur": 0.55 } },
+		{ "at": "cue:staged-0.8", "stage": "ed", "cursor": { "from": { "box": "a3.boxes.a2sEdit.newPara", "dx": 120 }, "to": "a3.boxes.a2sEdit.button" } },
+		{ "at": "cue:staged-0.2", "stage": "ed", "frame": "a2s-edit#@a2sHover" },
+		{ "at": "cue:staged", "stage": "ed", "frame": "a2s-edit#@a2sClick", "click": true },
+		{ "at": "cue:staged+0.35", "stage": "ed", "frame": "a2s-edit#@a2sLanded", "hideCursor": true },
+		{ "at": "cue:staged+0.3", "stage": "ed", "cam": { "z": 1.45, "focus": "a3.boxes.a2sLanded.notice", "dx": -260, "dy": 160 } },
+		{ "at": "cue:staged+0.6", "stage": "ed", "callout": "a3.boxes.a2sLanded.notice", "pad": 4, "until": "cue:exactly-0.4" },
+		{ "at": "cue:exactly-0.3", "show": "rd" },
+		{ "at": "cue:exactly+0.4", "stage": "rd", "callout": "site.boxes.before.p1" }
 	]
 }

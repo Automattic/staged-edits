@@ -1,0 +1,106 @@
+{
+	"scene": "a1-edit",
+	"line": "a1-02",
+	"prefix": "a1e",
+	"stages": [
+		{
+			"id": "ed",
+			"kind": "admin",
+			"url": "northgatedaily.com/wp-admin",
+			"label": "Editor",
+			"cursor": {
+				"label": "Editor"
+			},
+			"plates": [
+				{
+					"seq": "a1-edit"
+				}
+			],
+			"initial": "a1-edit#1"
+		}
+	],
+	"beats": [
+		{
+			"at": 0.45,
+			"stage": "ed",
+			"cam": {
+				"z": 1.5,
+				"focus": "a1.boxes.editor.newPara",
+				"dy": 70,
+				"dur": 0.8
+			}
+		},
+		{
+			"at": "cue:update-0.1",
+			"stage": "ed",
+			"step": [
+				"a1-edit#2",
+				"a1-edit#@typingEnd"
+			],
+			"until": "cue:note+0.5"
+		},
+		{
+			"at": "cue:note+0.6",
+			"stage": "ed",
+			"callout": "a1.boxes.editor.newPara",
+			"until": "cue:saves-0.5"
+		},
+		{
+			"at": "cue:saves-0.45",
+			"stage": "ed",
+			"cam": {
+				"z": 1.5,
+				"focus": "a1.boxes.editor.save",
+				"dx": -260,
+				"dy": 200,
+				"dur": 0.4
+			}
+		},
+		{
+			"at": "cue:saves-0.4",
+			"stage": "ed",
+			"cursor": {
+				"from": {
+					"box": "a1.boxes.editor.newPara",
+					"dx": 120
+				},
+				"to": "a1.boxes.editor.save",
+				"dur": 0.35
+			}
+		},
+		{
+			"at": "cue:saves-0.1",
+			"stage": "ed",
+			"frame": "a1-edit#@hoverFrame"
+		},
+		{
+			"at": "cue:saves",
+			"stage": "ed",
+			"frame": "a1-edit#@clickFrame",
+			"click": true
+		},
+		{
+			"at": "cue:saves+0.35",
+			"stage": "ed",
+			"frame": "a1-edit#@savedFrame",
+			"hideCursor": true
+		},
+		{
+			"at": "cue:saves+0.3",
+			"stage": "ed",
+			"cam": {
+				"z": 1.5,
+				"focus": [
+					720,
+					590
+				],
+				"dur": 0.6
+			}
+		},
+		{
+			"at": "cue:saves+0.95",
+			"stage": "ed",
+			"callout": "a1.boxes.editor.snackbar"
+		}
+	]
+}

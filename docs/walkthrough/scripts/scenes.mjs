@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Generates the capture-driven scene compositions from scenes/*.json.
 //
-// A scene spec is a shot list over real captures: stages (browser windows
-// holding capture plates), and beats keyed to the narration's cue words —
-// frame changes, frame steps, camera moves, callouts, chips, a pointer,
-// headline reveals. Frame references resolve here, from captures/*.json, so a
+// A scene spec is a shot list over real captures: stages (one browser window
+// at a time, holding capture plates; `kind` "site" or "admin" picks the window
+// chrome, `url` and `label` say which view it is, `cursor.label` names who is
+// acting), and beats keyed to the narration's cue words — frame changes, frame
+// steps, camera moves, callouts, a pointer. No on-screen copy: the demo and
+// the narration do the talking. Frame references resolve here, from captures/*.json, so a
 // recapture is followed by `node scripts/scenes.mjs` and nothing else.
 // Timing resolves at render time from window.WT (scripts/build.mjs), so a
 // re-voice needs no regeneration.
@@ -25,7 +27,7 @@ const rel = ( ...p ) => path.join( ROOT, ...p );
 const captureMeta = {};
 const captureFiles = {};
 for ( const f of fs.readdirSync( rel( 'captures' ) ) ) {
-	if ( /^a\d+[a-z-]*\.json$/.test( f ) ) {
+	if ( /^(a\d+[a-z-]*|site)\.json$/.test( f ) ) {
 		const data = JSON.parse( fs.readFileSync( rel( 'captures', f ), 'utf8' ) );
 		captureFiles[ f.replace( /\.json$/, '' ) ] = data;
 		Object.assign( captureMeta, data.frames || {} );
@@ -104,13 +106,15 @@ function generate( spec ) {
 		const chips = ( st.chips || [] ).map(
 			( c, i ) => `<div id="${ P }-${ st.id }-chip${ i }" class="chip chip-${ c.kind || 'neutral' }">${ esc( c.text ) }</div>`
 		);
-		html.push( `    <div id="${ P }-${ st.id }" class="stage">
-      <div class="bar"><i></i><i></i><i></i><span>${ esc( st.label ) }</span></div>
+		const lock = '<svg viewBox="0 0 14 16" aria-hidden="true"><rect x="1" y="7" width="12" height="8" rx="2" fill="currentColor"/><path d="M4 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+		const tag = st.cursor ? `<div class="tag${ st.cursor.kind === 'gold' ? ' tag-gold' : '' }">${ esc( st.cursor.label ) }</div>` : '';
+		html.push( `    <div id="${ P }-${ st.id }" class="stage ${ st.kind === 'site' ? 'site' : 'admin' }">
+      <div class="bar"><i></i><i></i><i></i><span class="url" data-layout-ignore>${ lock }${ esc( st.url || '' ) }</span><span class="lbl">${ esc( st.label ) }</span></div>
       <div class="viewport">
         <div id="${ P }-${ st.id }-cam" class="cam">
           ${ imgs.join( '\n          ' ) }
           <div id="${ P }-${ st.id }-callout" class="callout"></div>
-          <svg id="${ P }-${ st.id }-cursor" class="cursor" viewBox="0 0 26 38" aria-hidden="true"><path d="M2 2 L2 31 L9.5 24 L14.5 35.5 L19 33.5 L14 22.5 L24 22.5 Z" fill="#13191e" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/></svg>
+          <div id="${ P }-${ st.id }-cursor" class="cursor"><svg viewBox="0 0 26 38" aria-hidden="true"><path d="M2 2 L2 31 L9.5 24 L14.5 35.5 L19 33.5 L14 22.5 L24 22.5 Z" fill="#13191e" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/></svg>${ tag }</div>
         </div>
       </div>
       ${ chips.join( '\n      ' ) }
@@ -132,7 +136,7 @@ function generate( spec ) {
 		}
 		if ( b.callout ) {
 			const bx = boxOf( b.callout );
-			const pad = b.pad ?? 10;
+			const pad = b.pad ?? 14;
 			const cid = `${ P }-${ b.stage }-co${ k++ }`;
 			( callouts[ b.stage ] ||= [] ).push( `<div id="${ cid }" class="callout" style="left: ${ Math.round( bx.x - pad ) }px; top: ${ Math.round( bx.y - pad ) }px; width: ${ Math.round( bx.w + 2 * pad ) }px; height: ${ Math.round( bx.h + 2 * pad ) }px"></div>` );
 			o.callout = cid;
@@ -171,17 +175,9 @@ function generate( spec ) {
 	}
 	const firstStage = spec.stages[ 0 ].id;
 
-	const head = spec.headline.map(
-		( line, i ) =>
-			`<span id="${ P }-h${ i }" class="hl">${ line
-				.split( ' ' )
-				.map( ( w ) => ( /^\*.*\*[.,]?$/.test( w ) ? `<span class="w gold">${ esc( w.replace( /\*/g, '' ) ) }</span>` : `<span class="w">${ esc( w ) }</span>` ) )
-				.join( ' ' ) }</span>`
-	);
-
 	const css = fs.readFileSync( rel( 'scripts/scene.css' ), 'utf8' );
 	const runtime = fs.readFileSync( rel( 'scripts/scene-runtime.js' ), 'utf8' );
-	const cfg = { scene: spec.scene, line: spec.line, prefix: P, stages: spec.stages.map( ( s ) => s.id ), initial, cam0, firstStage, beats, headlineLines: spec.headline.length, exit: spec.exit !== false };
+	const cfg = { scene: spec.scene, line: spec.line, prefix: P, stages: spec.stages.map( ( s ) => s.id ), initial, cam0, firstStage, beats, exit: spec.exit !== false };
 	const initialCss = Object.values( initial ).map( ( id ) => `#root #${ id }` ).join( ', ' );
 
 	return `<template>
@@ -192,10 +188,6 @@ ${ css }
     #root #${ P }-${ firstStage } { opacity: 1; }
   </style>
   <div id="root" data-composition-id="${ spec.scene }" data-width="1920" data-height="1080">
-    <div id="${ P }-col" class="col">
-      <div id="${ P }-kicker" class="kicker">${ esc( spec.kicker ) }</div>
-      <div class="headline">${ head.join( '<br />' ) }</div>
-    </div>
 ${ html.join( '\n' ) }${ spec.illustrative ? `\n    <div id="${ P }-flag" class="flag">${ esc( spec.illustrative ) }</div>` : '' }
   </div>
   <script>

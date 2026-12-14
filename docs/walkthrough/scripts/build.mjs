@@ -127,7 +127,7 @@ const total = round( t );
 // a recapture instead of hard-coding where the UI was last time.
 const capture = {};
 for ( const f of fs.existsSync( rel( 'captures' ) ) ? fs.readdirSync( rel( 'captures' ) ) : [] ) {
-	if ( /^a\d+[a-z-]*\.json$/.test( f ) ) {
+	if ( /^(a\d+[a-z-]*|site)\.json$/.test( f ) ) {
 		capture[ f.replace( /\.json$/, '' ) ] = JSON.parse( fs.readFileSync( rel( 'captures', f ), 'utf8' ) );
 	}
 }
