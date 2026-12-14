@@ -257,6 +257,15 @@ final class Editor_Assets {
 			 */
 			$context['lockedTaxonomies'] = Field_Lock::locked_taxonomies( $post->post_type );
 
+			/*
+			 * What core calls the Summary fields this copy cannot change, in
+			 * the site's language. On WordPress 7.2 and later a Summary row
+			 * carries its field's label and nothing else to know it by, so
+			 * this is how the editor's canary recognises one that came back.
+			 * Empty before 7.2, where the rows have class names of their own.
+			 */
+			$context['lockedFieldLabels'] = Entity_Fields::locked_labels( $post->post_type );
+
 			return $context;
 		}
 

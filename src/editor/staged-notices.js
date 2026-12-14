@@ -244,7 +244,11 @@ function verifyNoticeLink() {
 
 	verify( 'staged-notice-link', () => {
 		const notice = Array.from(
-			document.querySelectorAll( '.components-notice__content' )
+			document.querySelectorAll(
+				// The older notice component, and the one WordPress 7.2
+				// replaced it with.
+				'.components-notice__content, .notices-inline-notices__notice'
+			)
 		).find( ( node ) => node.textContent.includes( opening ) );
 
 		if ( ! notice ) {
