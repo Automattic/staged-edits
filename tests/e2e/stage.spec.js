@@ -96,6 +96,33 @@ test.describe( 'A publisher and a published post', () => {
 		await expect( publishButton( page ) ).toHaveText( 'Save' );
 	} );
 
+	test( 'Stage changes is a button, not a value beside a label', async ( {
+		page,
+	} ) => {
+		await openEditor( page, liveId );
+		await showDocumentPanel( page );
+
+		const row = page.locator( '.staged-edits-stage-row' );
+		const button = row.getByRole( 'button', { name: 'Stage changes' } );
+
+		await expect( button ).toBeVisible();
+
+		// Outlined, like the discard control on a staged copy. As plain blue
+		// text in a labelled row it read "Staged changes: Stage changes", a
+		// setting rather than something to press.
+		await expect( button ).toHaveClass( /is-secondary/ );
+		await expect(
+			row.locator( '.editor-post-panel__row-label' )
+		).toHaveCount( 0 );
+
+		// And as wide as the panel lets it be, which is what makes it
+		// findable: at least most of the row it sits in.
+		const rowBox = await row.boundingBox();
+		const buttonBox = await button.boundingBox();
+
+		expect( buttonBox.width ).toBeGreaterThan( rowBox.width * 0.9 );
+	} );
+
 	test( 'staging from the editor carries unsaved words to the copy', async ( {
 		page,
 	} ) => {

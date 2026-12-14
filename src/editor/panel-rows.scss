@@ -14,7 +14,6 @@
  */
 
 .components-panel__row.staged-edits-staged-row,
-.components-panel__row.staged-edits-stage-row,
 .components-panel__row.staged-edits-status-row,
 .components-panel__row.staged-edits-published-row,
 .components-panel__row.staged-edits-schedule-row {
@@ -59,12 +58,16 @@
 }
 
 /**
- * The discard control, which is a button rather than a row.
+ * The two controls that are buttons rather than rows: staging, on a published
+ * post, and discarding, on a staged copy.
  *
- * Shaped like the control it stands in front of: core's own trash button fills
- * the width of the panel and centres its label, and this one sits in the same
- * place doing the same job.
+ * Shaped like the control the second one stands in front of: core's own trash
+ * button fills the width of the panel and centres its label. Staging takes the
+ * same shape for the opposite reason -- it is the action in this panel that
+ * most needs to be found, and as a value in a labelled row it read as a
+ * setting.
  */
+.components-panel__row.staged-edits-stage-row,
 .components-panel__row.staged-edits-discard-row {
 	margin-top: 0;
 
