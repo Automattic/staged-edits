@@ -244,16 +244,37 @@ final class Write_Guard {
 	private static array $merging = array();
 
 	/**
-	 * Whether the guard is currently writing to a staged copy.
+	 * The staged copy the guard is writing to right now, or 0.
 	 *
-	 * Reentrancy is already clean by construction: `establish()` inserts a
-	 * staged-status row and the field write updates one, while the guard only
-	 * matches updates to `publish` rows. This is the second layer, so a change to
-	 * either side cannot quietly turn the divert into a loop.
+	 * The guard's own write to a copy has to get past the guard. Reentrancy is
+	 * already clean by construction: `establish()` inserts a staged-status row
+	 * and the field write updates one, while the guard only matches updates to
+	 * `publish` rows. This is the second layer, so a change to either side
+	 * cannot quietly turn the divert into a loop.
 	 *
-	 * @var bool
+	 * A post ID and a site, not a flag. It was a flag, and while it was set
+	 * `classify()` passed *every* write, not only this one. A copy's
+	 * `wp_update_post()` fires core's whole save chain, so a `save_post`
+	 * listener that wrote to some other published post with a staged copy --
+	 * or switched to another site and wrote there -- rode the flag straight
+	 * past that post's lock. `$sanctioned_id` carries the same warning for the
+	 * publish's write; this exemption is scoped the same way, and further, to
+	 * the site the copy lives on, because a post ID means a different post on
+	 * every site of a network.
+	 *
+	 * Request-scoped, and restored rather than cleared, so nested writes
+	 * unwind correctly.
+	 *
+	 * @var int
 	 */
-	private static bool $writing_staged_copy = false;
+	private static int $writing_copy_id = 0;
+
+	/**
+	 * The site that copy is on.
+	 *
+	 * @var int
+	 */
+	private static int $writing_site_id = 0;
 
 	/**
 	 * The REST request currently running its route callback, if any.
@@ -498,14 +519,16 @@ final class Write_Guard {
 			'channel'     => '',
 		);
 
-		if ( self::$writing_staged_copy ) {
-			return $verdict;
-		}
-
 		// An update, not a creation. A create has no live post to contain.
 		$live_id = isset( $postarr['ID'] ) ? (int) $postarr['ID'] : 0;
 
 		if ( $live_id <= 0 ) {
+			return $verdict;
+		}
+
+		// The guard's own write to a staged copy, and nothing else that
+		// happens to run while it is in progress.
+		if ( $live_id === self::$writing_copy_id && get_current_blog_id() === self::$writing_site_id ) {
 			return $verdict;
 		}
 
@@ -1180,14 +1203,19 @@ final class Write_Guard {
 	private static function write_to_staged_copy( int $staged_copy_id, array $changed ) {
 		$update = array_merge( array( 'ID' => $staged_copy_id ), $changed );
 
-		self::$writing_staged_copy = true;
+		$previous_copy = self::$writing_copy_id;
+		$previous_site = self::$writing_site_id;
+
+		self::$writing_copy_id = $staged_copy_id;
+		self::$writing_site_id = get_current_blog_id();
 
 		try {
 			// Slashed, because `wp_update_post()` merges the stored row and the
 			// insert then strips one level of slashes off the whole array.
 			$result = wp_update_post( wp_slash( $update ), true );
 		} finally {
-			self::$writing_staged_copy = false;
+			self::$writing_copy_id = $previous_copy;
+			self::$writing_site_id = $previous_site;
 		}
 
 		if ( is_wp_error( $result ) ) {
