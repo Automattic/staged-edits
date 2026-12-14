@@ -449,6 +449,13 @@ final class CLI {
 	/**
 	 * Every staged post, paged.
 	 *
+	 * Every registered post type, named. `'any'` reads as that and is not: it
+	 * leaves out any type registered with `exclude_from_search`, which includes
+	 * types this plugin stages -- synced patterns, navigation menus, a site's
+	 * own private type. Their copies were missing from the listing and from
+	 * `--all`, and `run-due` never fired their schedules, so on a site that
+	 * runs it from system cron they were never published at all.
+	 *
 	 * Public so `Scheduled_Publish::run_due()` can iterate the
 	 * same set `inventory()` does rather than running a second query with its
 	 * own idea of "every staged copy" to keep in step with this one.
@@ -461,7 +468,7 @@ final class CLI {
 		for ( $page = 0; $page < self::MAX_PAGES; $page++ ) {
 			$query = new WP_Query(
 				array(
-					'post_type'              => 'any',
+					'post_type'              => array_values( get_post_types() ),
 					'post_status'            => Status::NAME,
 					'posts_per_page'         => self::PAGE_SIZE,
 					'offset'                 => $page * self::PAGE_SIZE,

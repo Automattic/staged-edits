@@ -305,4 +305,54 @@ class Test_CLI extends WP_UnitTestCase {
 		$this->assertSame( '(unknown)', $row['live_title'] );
 		$this->assertNull( Transitions::stranding( $this->staged_copy_id ) );
 	}
+
+	/**
+	 * A staged copy of a type kept out of search is still listed, and still runs.
+	 *
+	 * The query asked for post type `any`, which leaves out every type
+	 * registered with `exclude_from_search`. Their copies were missing from the
+	 * listing, and `run-due` -- which walks the same set -- never published
+	 * them on a site that fires schedules from system cron.
+	 */
+	public function test_a_copy_of_a_type_excluded_from_search_is_listed_and_runs(): void {
+		register_post_type(
+			'staged_edits_quiet',
+			array(
+				'public'              => false,
+				'show_in_rest'        => true,
+				'exclude_from_search' => true,
+				'supports'            => array( 'title', 'editor', 'revisions' ),
+			)
+		);
+
+		$live_id = self::factory()->post->create(
+			array(
+				'post_type'    => 'staged_edits_quiet',
+				'post_status'  => 'publish',
+				'post_content' => 'Published.',
+			)
+		);
+
+		$copy = Staged_Copy_Repository::establish( get_post( $live_id ) );
+
+		wp_update_post(
+			array(
+				'ID'           => $copy->ID,
+				'post_content' => 'Staged.',
+			)
+		);
+
+		$this->assertNotNull( $this->row_for( $copy->ID ), 'The copy is missing from the listing.' );
+
+		update_post_meta( $copy->ID, \StagedEdits\Scheduled_Publish::AT_META, gmdate( 'Y-m-d H:i:s', time() - 5 ) );
+		update_post_meta( $copy->ID, \StagedEdits\Scheduled_Publish::BY_META, get_current_user_id() );
+
+		$outcomes = \StagedEdits\Scheduled_Publish::run_due();
+
+		$this->assertArrayHasKey( $copy->ID, $outcomes, 'run-due never saw the copy.' );
+		$this->assertSame( 'ran', $outcomes[ $copy->ID ]['outcome'] );
+		$this->assertSame( 'Staged.', get_post_field( 'post_content', $live_id ) );
+
+		unregister_post_type( 'staged_edits_quiet' );
+	}
 }
