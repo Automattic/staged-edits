@@ -374,6 +374,15 @@ final class Write_Guard {
 		if ( self::BLOCK_STAGED_STATUS === $verdict['decision'] ) {
 			$live_id = $verdict['live'] instanceof WP_Post ? $verdict['live']->ID : 0;
 
+			/*
+			 * Recorded against the copy, which is the post this write named.
+			 * The classic editor ignores a failed update and redirects with
+			 * "Post updated."; without this record nothing could correct it,
+			 * and the editor's typed text was gone with no word that the save
+			 * had been refused.
+			 */
+			self::$blocked[ $verdict['staged_copy']->ID ] = $verdict['staged_copy']->ID;
+
 			Events::write_blocked(
 				$verdict['staged_copy']->ID,
 				$live_id,

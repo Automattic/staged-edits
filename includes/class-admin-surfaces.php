@@ -88,6 +88,47 @@ final class Admin_Surfaces {
 		add_action( 'admin_notices', array( __CLASS__, 'arrival_notice' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'refused_save_notice' ) );
 		add_action( 'add_meta_boxes', array( __CLASS__, 'remove_unstageable_meta_boxes' ), PHP_INT_MAX, 2 );
+		add_action( 'load-post.php', array( __CLASS__, 'keep_classic_save_staged' ) );
+	}
+
+	/**
+	 * Lets the classic editor save a staged copy.
+	 *
+	 * Its Publish box does not know the staged status. The status menu offers
+	 * only Pending Review and Draft, so the browser submits whichever comes
+	 * first; **Save Draft** submits a draft; **Publish** submits a publish.
+	 * Every one of those is a write that would take the copy out of the staged
+	 * status, and `Write_Guard` refuses every one. So no classic save of a copy
+	 * could ever succeed: the editor's words were dropped, and the screen said
+	 * "Post updated."
+	 *
+	 * The status the form submits for a staged copy is therefore put back to
+	 * staged before core reads it, along with the buttons and the visibility
+	 * choice core would turn into a status. The save then does the one thing a
+	 * save of a copy can do, which is save the copy. Publishing is not on this
+	 * screen and the notice above the editor says where it is.
+	 *
+	 * Only the request is touched, and only for a post that is already a
+	 * staged copy. Core checks the nonce and the capability after this, exactly
+	 * as before; nothing here acts on the values it rewrites.
+	 *
+	 * @return void
+	 */
+	public static function keep_classic_save_staged(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Core verifies the nonce for this save after this hook; nothing here acts on the request, it only removes a status change the save was never allowed to make.
+		if ( ! isset( $_POST['action'], $_POST['post_ID'] ) || 'editpost' !== $_POST['action'] ) {
+			return;
+		}
+
+		if ( ! Status::is_staged( absint( $_POST['post_ID'] ) ) ) {
+			return;
+		}
+
+		$_POST['post_status'] = Status::NAME;
+
+		// What `_wp_translate_postdata()` would turn into a status of its own.
+		unset( $_POST['publish'], $_POST['saveasdraft'], $_POST['saveasprivate'], $_POST['advanced'], $_POST['pending'], $_POST['visibility'] );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 	}
 
 	/**
@@ -350,6 +391,20 @@ final class Admin_Surfaces {
 		$live = get_post();
 
 		if ( ! $live instanceof WP_Post ) {
+			return;
+		}
+
+		if ( Status::is_staged( $live ) ) {
+			/*
+			 * The refused write was to the copy itself, and the only write to
+			 * a copy that is refused is one that would change its status.
+			 */
+			printf(
+				'<div class="notice notice-error"><p>%1$s %2$s</p></div>',
+				esc_html__( 'This change was not saved.', 'staged-edits' ),
+				esc_html__( 'It would have changed the status of these staged changes, which stay staged until they are published from the block editor or discarded.', 'staged-edits' )
+			);
+
 			return;
 		}
 
