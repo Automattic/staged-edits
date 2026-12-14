@@ -104,7 +104,7 @@ final class Capabilities {
 			return $caps;
 		}
 
-		$staged_copy_id = (int) $args[0];
+		$staged_copy_id = self::owning_post_id( (int) $args[0] );
 
 		if ( ! Status::is_staged( $staged_copy_id ) ) {
 			return $caps;
@@ -129,6 +129,27 @@ final class Capabilities {
 		 * someone clean up.
 		 */
 		return self::others_capability_for( $staged_copy_id );
+	}
+
+	/**
+	 * The post a capability check is really about.
+	 *
+	 * A revision or an autosave is checked as its parent, and that has to be
+	 * done here rather than left to core. Core does resolve a revision to its
+	 * parent -- and then applies its ordinary author rule to it, which for a
+	 * status that is not `publish` asks only for `edit_posts`. A staged copy
+	 * carries the published post's author, so someone who wrote the post and
+	 * has since lost the right to edit it could still read every staged
+	 * revision by ID: the copy itself was mapped onto the published post, and
+	 * its revisions were not.
+	 *
+	 * @param int $post_id The post ID the check was given.
+	 * @return int The parent's ID for a revision or autosave, otherwise the ID itself.
+	 */
+	private static function owning_post_id( int $post_id ): int {
+		$parent_id = wp_is_post_revision( $post_id );
+
+		return $parent_id ? (int) $parent_id : $post_id;
 	}
 
 	/**
