@@ -181,8 +181,8 @@ final class Merge {
 				$live->ID,
 				array_merge(
 					array(
-						'staged_by'  => (int) $staged_copy->post_author,
-						'forked_at'  => (string) $staged_copy->post_date_gmt,
+						'staged_by'  => Staged_Copy_Repository::staged_by( $staged_copy ),
+						'forked_at'  => Staged_Copy_Repository::staged_at( $staged_copy ),
 						'merged_by'  => get_current_user_id(),
 						'drifted'    => $drifted,
 						'override'   => $drifted ? (string) $override : '',

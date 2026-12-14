@@ -125,9 +125,10 @@ final class CLI {
 				'state'      => self::state( $staged_copy->ID, $live, $stranding, $marker ),
 				'phase'      => $marker ? (string) $marker['phase'] : '',
 				'attempts'   => $marker ? (int) $marker['attempts'] : 0,
-				'staged_by'  => self::author_name( (int) $staged_copy->post_author ),
-				'staged_at'  => $staged_copy->post_modified_gmt,
-				'scheduled_for' => $sched ? $sched['at_gmt'] : '',
+				'staged_by'  => self::author_name( Staged_Copy_Repository::staged_by( $staged_copy ) ),
+				'staged_at'  => self::when( Staged_Copy_Repository::staged_at( $staged_copy ) ),
+				'last_saved' => self::when( (string) $staged_copy->post_modified_gmt ),
+				'scheduled_for' => $sched ? self::when( (string) $sched['at_gmt'] ) : '',
 			);
 		}
 
@@ -206,7 +207,7 @@ final class CLI {
 		\WP_CLI\Utils\format_items(
 			$assoc_args['format'] ?? 'table',
 			$rows,
-			array( 'staged_copy_id', 'live_id', 'live_title', 'state', 'phase', 'attempts', 'staged_by', 'staged_at', 'scheduled_for' )
+			array( 'staged_copy_id', 'live_id', 'live_title', 'state', 'phase', 'attempts', 'staged_by', 'staged_at', 'last_saved', 'scheduled_for' )
 		);
 	}
 
@@ -546,12 +547,42 @@ final class CLI {
 	}
 
 	/**
+	 * A stored GMT time, as the site's own time with its offset.
+	 *
+	 * The editor, its notices, and the posts list all show the site's time. A
+	 * bare GMT value in this listing disagreed with every one of them on any
+	 * site not in UTC, with nothing to say why. The offset is printed so the
+	 * value is still unambiguous to a script.
+	 *
+	 * @param string $gmt MySQL datetime, GMT.
+	 * @return string `Y-m-d H:i:s P` in the site's timezone, or '' when there is nothing to show.
+	 */
+	private static function when( string $gmt ): string {
+		if ( '' === $gmt || '0000-00-00 00:00:00' === $gmt ) {
+			return '';
+		}
+
+		$timestamp = strtotime( $gmt . ' GMT' );
+
+		if ( false === $timestamp ) {
+			return '';
+		}
+
+		return (string) wp_date( 'Y-m-d H:i:s P', $timestamp );
+	}
+
+	/**
 	 * A user's display name.
 	 *
 	 * @param int $user_id User ID.
-	 * @return string The name, or the ID when the user is gone.
+	 * @return string The name, the ID when the user is gone, or a word for nobody.
 	 */
 	private static function author_name( int $user_id ): string {
+		if ( $user_id <= 0 ) {
+			// Staged by code running as no user, not by a user numbered zero.
+			return '(nobody)';
+		}
+
 		$user = get_userdata( $user_id );
 
 		return $user ? $user->display_name : '#' . $user_id;

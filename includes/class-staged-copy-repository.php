@@ -64,6 +64,17 @@ final class Staged_Copy_Repository {
 	public const FORK_FINGERPRINT_META = '_staged_edits_forked_fingerprint';
 
 	/**
+	 * Meta on the staged copy recording who staged the change.
+	 *
+	 * The copy's `post_author` is not that. It is copied from the published
+	 * post for fidelity, so it names whoever wrote the article, and it is an
+	 * ordinary column anything can rewrite. Who staged the change is a fact
+	 * about the fork, recorded once here with the rest of what is only true
+	 * at that moment. 0 when nobody was logged in.
+	 */
+	public const STAGED_BY_META = '_staged_edits_staged_by';
+
+	/**
 	 * Fields an editor may change on a staged copy.
 	 *
 	 * Everything else is copied at fork for fidelity and locked, so nothing can
@@ -162,6 +173,36 @@ final class Staged_Copy_Repository {
 		}
 
 		return get_post( $live_id );
+	}
+
+	/**
+	 * The user who staged a copy.
+	 *
+	 * Falls back to the copy's author for a copy made before this was recorded,
+	 * which is what every surface reported until then.
+	 *
+	 * @param WP_Post $staged_copy The staged copy.
+	 * @return int User ID, or 0 when the change was staged with nobody logged in.
+	 */
+	public static function staged_by( WP_Post $staged_copy ): int {
+		if ( metadata_exists( 'post', $staged_copy->ID, self::STAGED_BY_META ) ) {
+			return (int) get_post_meta( $staged_copy->ID, self::STAGED_BY_META, true );
+		}
+
+		return (int) $staged_copy->post_author;
+	}
+
+	/**
+	 * When a copy was staged, in GMT.
+	 *
+	 * The copy's creation date, which nothing moves afterwards. Its modified
+	 * date moves with every save and answers a different question.
+	 *
+	 * @param WP_Post $staged_copy The staged copy.
+	 * @return string MySQL datetime, GMT.
+	 */
+	public static function staged_at( WP_Post $staged_copy ): string {
+		return (string) $staged_copy->post_date_gmt;
 	}
 
 	/**
@@ -538,6 +579,7 @@ final class Staged_Copy_Repository {
 				self::LIVE_META             => $live->ID,
 				self::FORK_BASELINE_META    => $live->post_modified_gmt,
 				self::FORK_FINGERPRINT_META => Drift::fingerprint( $live ),
+				self::STAGED_BY_META        => get_current_user_id(),
 			),
 		);
 

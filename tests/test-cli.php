@@ -307,6 +307,145 @@ class Test_CLI extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Back-dates when the copy was staged, so it differs from its last save.
+	 *
+	 * @param string $when GMT datetime.
+	 * @return void
+	 */
+	private function stage_copy_at( string $when ): void {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- No core API sets a post's creation date without also resetting its modified date.
+		$wpdb->update(
+			$wpdb->posts,
+			array(
+				'post_date'     => $when,
+				'post_date_gmt' => $when,
+			),
+			array( 'ID' => $this->staged_copy_id )
+		);
+
+		clean_post_cache( $this->staged_copy_id );
+	}
+
+	/**
+	 * `staged_at` is when the change was staged, and does not move with saves.
+	 *
+	 * It used to be the copy's modified time, so it changed every time
+	 * somebody saved the copy. That time has its own column now.
+	 */
+	public function test_staged_at_is_when_the_copy_was_staged(): void {
+		$this->stage_copy_at( '2026-12-10 22:00:00' );
+
+		$row = $this->row_for( $this->staged_copy_id );
+
+		$this->assertSame( '2026-12-10 22:00:00 +00:00', $row['staged_at'] );
+		$this->assertNotSame( $row['staged_at'], $row['last_saved'] );
+
+		wp_update_post(
+			array(
+				'ID'           => $this->staged_copy_id,
+				'post_content' => 'Saved again, later.',
+			)
+		);
+
+		$this->assertSame( '2026-12-10 22:00:00 +00:00', $this->row_for( $this->staged_copy_id )['staged_at'] );
+	}
+
+	/**
+	 * Times are the site's, with the offset that makes them unambiguous.
+	 *
+	 * The editor and the posts list show site time. Unlabeled GMT here
+	 * disagreed with both on any site not in UTC.
+	 */
+	public function test_times_are_site_local_with_an_offset(): void {
+		update_option( 'timezone_string', 'America/Los_Angeles' );
+
+		$this->stage_copy_at( '2026-12-10 22:57:42' );
+
+		update_post_meta( $this->staged_copy_id, \StagedEdits\Scheduled_Publish::AT_META, '2026-12-11 22:57:42' );
+		update_post_meta( $this->staged_copy_id, \StagedEdits\Scheduled_Publish::BY_META, get_current_user_id() );
+
+		$row = $this->row_for( $this->staged_copy_id );
+
+		$this->assertSame( '2026-12-10 14:57:42 -08:00', $row['staged_at'] );
+		$this->assertSame( '2026-12-11 14:57:42 -08:00', $row['scheduled_for'] );
+		$this->assertStringEndsWith( '-08:00', $row['last_saved'] );
+	}
+
+	/**
+	 * `staged_by` is who staged the change, not who wrote the article.
+	 *
+	 * The copy's author is copied from the published post, so the two differ
+	 * whenever somebody stages a change to somebody else's post.
+	 */
+	public function test_staged_by_is_who_staged_the_change(): void {
+		$author = self::factory()->user->create(
+			array(
+				'role'         => 'author',
+				'display_name' => 'Avery Author',
+			)
+		);
+		$stager = self::factory()->user->create(
+			array(
+				'role'         => 'editor',
+				'display_name' => 'Sam Stager',
+			)
+		);
+
+		$live_id = self::factory()->post->create(
+			array(
+				'post_status' => 'publish',
+				'post_author' => $author,
+			)
+		);
+
+		wp_set_current_user( $stager );
+
+		$copy = Staged_Copy_Repository::create( get_post( $live_id ) );
+
+		$this->assertSame( $author, (int) $copy->post_author, 'The fixture relies on the copy carrying the published post\'s author.' );
+		$this->assertSame( $stager, Staged_Copy_Repository::staged_by( $copy ) );
+		$this->assertSame( 'Sam Stager', $this->row_for( $copy->ID )['staged_by'] );
+	}
+
+	/**
+	 * It survives something rewriting the copy's author.
+	 */
+	public function test_staged_by_does_not_follow_the_copys_author(): void {
+		global $wpdb;
+
+		$stager = get_current_user_id();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Standing in for whatever reset this column in the field.
+		$wpdb->update( $wpdb->posts, array( 'post_author' => 0 ), array( 'ID' => $this->staged_copy_id ) );
+
+		clean_post_cache( $this->staged_copy_id );
+
+		$this->assertSame( get_userdata( $stager )->display_name, $this->row_for( $this->staged_copy_id )['staged_by'] );
+	}
+
+	/**
+	 * A copy made before this was recorded falls back to its author.
+	 */
+	public function test_an_older_copy_falls_back_to_its_author(): void {
+		delete_post_meta( $this->staged_copy_id, Staged_Copy_Repository::STAGED_BY_META );
+
+		$copy = get_post( $this->staged_copy_id );
+
+		$this->assertSame( (int) $copy->post_author, Staged_Copy_Repository::staged_by( $copy ) );
+	}
+
+	/**
+	 * A change staged with nobody logged in says so, not "#0".
+	 */
+	public function test_a_copy_staged_by_nobody_says_so(): void {
+		update_post_meta( $this->staged_copy_id, Staged_Copy_Repository::STAGED_BY_META, 0 );
+
+		$this->assertSame( '(nobody)', $this->row_for( $this->staged_copy_id )['staged_by'] );
+	}
+
+	/**
 	 * A staged copy of a type kept out of search is still listed, and still runs.
 	 *
 	 * The query asked for post type `any`, which leaves out every type
