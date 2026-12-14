@@ -136,6 +136,19 @@ While a staged copy is open, the editor's own header buttons are renamed and re-
 
 Publishing saves first when there is anything unsaved in the editor, because the merge reads the staged copy from the database and words still on screen would otherwise be left behind. If that save fails, nothing is published and the published post is unchanged.
 
+### While a publish is in progress
+
+A publish owns both posts from its first write to its last. Until it finishes, or is repaired if it was interrupted:
+
+- **Publishing again is refused**, with `staged_edits_merge_in_progress` and HTTP 409. A second click cannot restart a publish over one that is part-way through, and the interrupted publish keeps its record of what it had already done.
+- **Saves to the staged copy are refused**, with the same code. The publish has already read the copy, so a save landing behind it would be accepted and then deleted with the copy.
+- **The staged copy cannot be discarded or trashed.**
+- **A save to the published post that would have staged is refused** rather than published. Someone who publishes directly still does, and the [programmatic first-save seam](#the-programmatic-first-save-seam) behaves as it does at any other time.
+
+An interrupted publish resumes when either post is next opened in the editor, or with `wp staged-edits repair` ([Incident procedure](#incident-procedure)). That includes a publish interrupted after it deleted the staged copy and before it recorded that it had finished: recovery closes it out and announces it once.
+
+Only one request can publish a post at a time. With a persistent object cache that is an atomic cache add; without one it is the same database lock WordPress core uses for updates.
+
 ### When the published post has changed
 
 If someone changed the published post's title, content, or excerpt after staging began, publishing is refused. The editor is shown what changed, on the live post's revision screen, opened in a new tab so their staged edits survive the trip.

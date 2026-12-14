@@ -336,6 +336,22 @@ final class Post_List {
 			);
 		}
 
+		/*
+		 * Not while it is being published. Discarding a copy halfway through
+		 * its own publish deletes what the publish is working from: the
+		 * published post is left holding staged revisions of text that never
+		 * went live, and a marker naming a copy that no longer exists. Asked
+		 * before the confirmation, so nobody confirms something that will then
+		 * be refused.
+		 */
+		if ( null !== Merge_Marker::get( $live_id ) ) {
+			wp_die(
+				esc_html__( 'These staged changes are being published, so they cannot be discarded. If that publish was interrupted, open the post to resume it.', 'staged-edits' ),
+				'',
+				array( 'response' => 409 )
+			);
+		}
+
 		if ( empty( $_REQUEST['staged_edits_confirmed'] ) ) {
 			self::confirm( $live_id, $staged_copy );
 		}

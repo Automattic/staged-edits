@@ -190,6 +190,19 @@ final class Field_Lock {
 			return $prepared_post;
 		}
 
+		/*
+		 * A copy that is being published takes no saves. `Write_Guard` refuses
+		 * this underneath on every transport, but only through core's
+		 * `empty_content` abort; this is the seam that can say what happened,
+		 * to the editor most likely to hit it -- somebody still typing in a
+		 * copy a colleague has just published.
+		 */
+		$live_id = (int) get_post_meta( $staged_copy->ID, Staged_Copy_Repository::LIVE_META, true );
+
+		if ( $live_id > 0 && null !== Merge_Marker::get( $live_id ) ) {
+			return Staged_Copy_Repository::merge_in_progress_error();
+		}
+
 		$attempted = self::attempted_locked_change( $staged_copy, $request );
 
 		if ( null !== $attempted ) {

@@ -1540,7 +1540,7 @@ class Test_Write_Guard extends WP_UnitTestCase {
 	 * carve-out would close the seam expecting it to stop, and it would not.
 	 */
 	public function test_a_publish_staging_could_not_cover_is_not_a_carve_out(): void {
-		Merge_Marker::start( $this->live_id, 0 );
+		add_filter( 'wp_revisions_to_keep', '__return_zero' );
 
 		wp_set_current_user( $this->editor_id );
 
@@ -1552,22 +1552,152 @@ class Test_Write_Guard extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A first write arriving mid-merge publishes rather than staging into the merge.
+	 * A first save arriving while a publish owns the post is refused, not published.
 	 *
-	 * The merge owns the post until it finishes, and the copy it is adopting is
-	 * about to be deleted. A copy established underneath it would be adopted and
-	 * deleted too, losing the change without saying so.
+	 * A publish deletes its copy and then closes its marker. In between -- for
+	 * a moment normally, and for good if the request died there -- the post has
+	 * no copy to refuse the write and staging cannot start one. This used to
+	 * fall through to core, which published the text of somebody whose saves
+	 * are supposed to stage.
 	 */
-	public function test_a_first_write_during_a_merge_establishes_nothing(): void {
+	public function test_a_first_write_during_a_merge_is_refused(): void {
+		Merge_Marker::start( $this->live_id, 0 );
+
+		wp_set_current_user( $this->editor_id );
+
+		$result = wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_content' => self::INCOMING_CONTENT ) ) );
+
+		$this->assertSame( 0, $result );
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
+		$this->assertNull( Staged_Copy_Repository::find_for_live( $this->live_id ) );
+		$this->assertTrue( Write_Guard::write_refused_mid_publish( $this->live_id ) );
+
+		$failed = $this->captured( 'staged_edits_staging_write_failed' );
+
+		$this->assertCount( 1, $failed );
+		$this->assertSame( 'staged_edits_merge_in_progress', $failed[0]['reason'] );
+	}
+
+	/**
+	 * The classic editor is told the save was refused, and why.
+	 *
+	 * `edit_post()` ignores a failed update, so without this the redirect says
+	 * "Post updated." over a save that wrote nothing.
+	 */
+	public function test_a_classic_save_refused_mid_publish_does_not_report_success(): void {
 		Merge_Marker::start( $this->live_id, 0 );
 
 		wp_set_current_user( $this->editor_id );
 
 		wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_content' => self::INCOMING_CONTENT ) ) );
 
+		$location = \StagedEdits\Admin_Surfaces::report_refused_save( 'post.php?post=1&action=edit&message=1', $this->live_id );
+
+		$this->assertStringContainsString( 'staged_edits_merging=1', $location );
+		$this->assertStringNotContainsString( 'message=1', $location );
+	}
+
+	/**
+	 * Someone who may publish directly still does, mid-merge.
+	 *
+	 * The refusal is for the save that would have staged. Their save never
+	 * would have.
+	 */
+	public function test_a_capability_holders_write_during_a_merge_publishes(): void {
+		Merge_Marker::start( $this->live_id, 0 );
+
+		wp_set_current_user( $this->publisher_id );
+
+		wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_content' => self::INCOMING_CONTENT ) ) );
+
 		$this->assertSame( self::INCOMING_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
-		$this->assertNull( Staged_Copy_Repository::find_for_live( $this->live_id ) );
-		$this->assertSame( array(), $this->captured );
+		$this->assertFalse( Write_Guard::write_refused_mid_publish( $this->live_id ) );
+	}
+
+	/**
+	 * The programmatic seam is judged the same way mid-merge as at any other time.
+	 *
+	 * Open, the write publishes and is announced. Closed, it would have staged,
+	 * so it is refused.
+	 */
+	public function test_the_programmatic_seam_is_unchanged_during_a_merge(): void {
+		Merge_Marker::start( $this->live_id, 0 );
+
+		wp_set_current_user( $this->editor_id );
+
+		$this->rest_update( array( 'content' => self::INCOMING_CONTENT ) );
+
+		$this->assertSame( self::INCOMING_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
+		$this->assertCount( 1, $this->captured( 'staged_edits_published_via_carveout' ) );
+
+		add_filter( 'staged_edits_enforce_programmatic_first_save', '__return_true' );
+
+		$this->rest_update( array( 'content' => 'A second write, with the seam closed.' ) );
+
+		$this->assertSame( self::INCOMING_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
+		$this->assertCount( 1, $this->captured( 'staged_edits_staging_write_failed' ) );
+	}
+
+	/**
+	 * A save to the copy while it is being published is refused.
+	 *
+	 * The publish reads the copy once and deletes it at the end. A save landing
+	 * in between was accepted and then deleted, revision and all.
+	 */
+	public function test_a_save_to_the_copy_during_its_publish_is_refused(): void {
+		$staged_copy = $this->stage();
+
+		Merge_Marker::start( $this->live_id, $staged_copy->ID );
+
+		$result = wp_update_post( wp_slash( array( 'ID' => $staged_copy->ID, 'post_content' => self::INCOMING_CONTENT ) ) );
+
+		$this->assertSame( 0, $result );
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $staged_copy->ID, 'post_content' ) );
+		$this->assertTrue( Write_Guard::write_refused_mid_publish( $staged_copy->ID ) );
+		$this->assertCount( 1, $this->captured( 'staged_edits_staging_write_failed' ) );
+	}
+
+	/**
+	 * The same save over REST is told why, with a code a client can match.
+	 */
+	public function test_a_rest_save_to_the_copy_during_its_publish_says_why(): void {
+		$staged_copy = $this->stage();
+
+		Merge_Marker::start( $this->live_id, $staged_copy->ID );
+
+		$request = new WP_REST_Request( 'POST', '/wp/v2/posts/' . $staged_copy->ID );
+		$request->set_param( 'content', self::INCOMING_CONTENT );
+
+		$response = rest_get_server()->dispatch( $request );
+
+		$this->assertSame( 409, $response->get_status() );
+		$this->assertSame( 'staged_edits_merge_in_progress', $response->as_error()->get_error_code() );
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $staged_copy->ID, 'post_content' ) );
+	}
+
+	/**
+	 * With no publish in progress, a save to the copy is as ordinary as ever.
+	 */
+	public function test_a_save_to_the_copy_outside_a_publish_is_untouched(): void {
+		$staged_copy = $this->stage();
+
+		wp_update_post( wp_slash( array( 'ID' => $staged_copy->ID, 'post_content' => self::INCOMING_CONTENT ) ) );
+
+		$this->assertSame( self::INCOMING_CONTENT, $this->stored( $staged_copy->ID, 'post_content' ) );
+		$this->assertFalse( Write_Guard::write_refused_mid_publish( $staged_copy->ID ) );
+	}
+
+	/**
+	 * A copy cannot be trashed -- which is a discard -- while it is being published.
+	 */
+	public function test_the_copy_cannot_be_trashed_during_its_publish(): void {
+		$staged_copy = $this->stage();
+
+		Merge_Marker::start( $this->live_id, $staged_copy->ID );
+
+		$this->assertFalse( wp_trash_post( $staged_copy->ID ) );
+		$this->assertSame( \StagedEdits\Status::NAME, $this->stored( $staged_copy->ID, 'post_status' ) );
+		$this->assertInstanceOf( WP_Post::class, Staged_Copy_Repository::find_for_live( $this->live_id ) );
 	}
 }
 
