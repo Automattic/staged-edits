@@ -15,7 +15,7 @@
 
 import { Button, DateTimePicker, Dropdown } from '@wordpress/components';
 import { useDispatch } from '@wordpress/data';
-import { dateI18n, getDate, getSettings } from '@wordpress/date';
+import { date, dateI18n, getDate, getSettings } from '@wordpress/date';
 import { PluginPostStatusInfo } from '@wordpress/editor';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
@@ -78,6 +78,39 @@ function is12HourTime() {
 }
 
 /**
+ * The format `DateTimePicker` itself speaks: a wall-clock time with no zone.
+ */
+const TIMEZONELESS = 'Y-m-d\\TH:i:s';
+
+/**
+ * An instant, as the wall-clock time the site's own clock shows for it.
+ *
+ * This is what the picker is given, always, and the reason is a difference
+ * between WordPress versions that is invisible until the browser and the site
+ * are in different timezones.
+ *
+ * From WordPress 7.0 the picker works in the site's timezone whatever it is
+ * handed. Before that it works in the browser's: handed a `Date`, it showed
+ * that instant on the editor's own clock, and once touched it returned a
+ * timezoneless string off that same clock -- which the server then read as
+ * site time, as it reads every timezoneless value. An editor in London
+ * scheduling for a New York site saw 15:00, changed it to 15:30, and got
+ * 15:30 New York time, five hours later than the time on their screen.
+ *
+ * A timezoneless string has no instant for an older picker to convert: it
+ * shows the digits it was given and returns digits edited from them. Seeding
+ * with the site's wall-clock reading therefore puts both pickers on the
+ * site's clock, which is the clock the server reads the answer on. It is what
+ * core's own `PostSchedule` hands the same component.
+ *
+ * @param {Date} instant The instant.
+ * @return {string} `Y-m-d\TH:i:s` on the site's clock.
+ */
+function toSiteClock( instant ) {
+	return date( TIMEZONELESS, instant );
+}
+
+/**
  * The picker's own default when nothing is scheduled yet.
  *
  * Not "now": `DateTimePicker` needs some `currentDate` the instant it
@@ -89,16 +122,16 @@ function is12HourTime() {
  * outright is never mistaken for "immediately", while still reading as
  * "soon" rather than as a date someone picked on purpose.
  *
- * @return {Date} The next full hour, in the browser's own clock -- the same
- *                clock `DateTimePicker` always renders in.
+ * The next full hour on the site's clock, which is not always the next full
+ * hour on the editor's: a site half an hour off the editor's zone would
+ * otherwise be offered a default ending in :30.
+ *
+ * @return {string} The next full hour, as `Y-m-d\TH:i:s` on the site's clock.
  */
 function defaultScheduleTime() {
-	const next = new Date();
+	const inAnHour = new Date( Date.now() + 60 * 60 * 1000 );
 
-	next.setMinutes( 0, 0, 0 );
-	next.setHours( next.getHours() + 1 );
-
-	return next;
+	return date( 'Y-m-d\\TH:00:00', inAnHour );
 }
 
 /**
@@ -127,6 +160,9 @@ function ScheduleDropdown( {
 	onClear,
 } ) {
 	/*
+	 * Held as a timezoneless string on the site's clock from the first
+	 * render, never as a `Date` (`toSiteClock()` says why).
+	 *
 	 * Defaults to a real date, not to nothing: `DateTimePicker` needs a
 	 * `currentDate` the moment it renders, and leaving this `undefined`
 	 * would show a real date (moment's own default) while the Schedule
@@ -137,8 +173,8 @@ function ScheduleDropdown( {
 	 * recognize as a default, not one that reads as "right now"
 	 * (`defaultScheduleTime()`).
 	 */
-	const [ picked, setPicked ] = useState(
-		initialDate || defaultScheduleTime()
+	const [ picked, setPicked ] = useState( () =>
+		initialDate ? toSiteClock( initialDate ) : defaultScheduleTime()
 	);
 
 	return (
