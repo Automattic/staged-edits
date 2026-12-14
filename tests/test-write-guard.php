@@ -1567,6 +1567,74 @@ class Test_Write_Guard extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A refused write to a locked post is explained in terms of what happened.
+	 *
+	 * On the command line the refusal arrives as core's "Content, title, and
+	 * excerpt are empty." This is the sentence printed ahead of it.
+	 */
+	public function test_a_refused_write_is_explained_for_the_command_line(): void {
+		$staged_copy = $this->stage();
+
+		$message = Write_Guard::explain_refusal(
+			wp_slash(
+				array(
+					'ID'           => $this->live_id,
+					'post_status'  => 'publish',
+					'post_title'   => 'SneakyTitle',
+					'post_content' => self::LIVE_CONTENT,
+					'post_excerpt' => 'A short season.',
+				)
+			)
+		);
+
+		$this->assertStringContainsString( 'Post ' . $this->live_id . ' has staged changes', $message );
+		$this->assertStringContainsString( 'staged copy ' . $staged_copy->ID, $message );
+		$this->assertStringContainsString( 'wp staged-edits publish ' . $staged_copy->ID, $message );
+		$this->assertStringContainsString( 'discarded', $message );
+	}
+
+	/**
+	 * A status write to the copy, and a write mid-publish, each get their own sentence.
+	 */
+	public function test_each_kind_of_refusal_has_its_own_explanation(): void {
+		$staged_copy = $this->stage();
+
+		$status = Write_Guard::explain_refusal( array( 'ID' => $staged_copy->ID, 'post_status' => 'publish' ) );
+
+		$this->assertStringContainsString( 'is a staged copy and cannot be given another status', $status );
+
+		Merge_Marker::start( $this->live_id, $staged_copy->ID );
+
+		$merging = Write_Guard::explain_refusal( array( 'ID' => $staged_copy->ID, 'post_content' => 'Too late.' ) );
+
+		$this->assertStringContainsString( 'are being published', $merging );
+		$this->assertStringContainsString( 'wp staged-edits repair ' . $this->live_id, $merging );
+	}
+
+	/**
+	 * A write that is not refused has nothing to explain.
+	 */
+	public function test_a_write_that_passes_has_no_explanation(): void {
+		$this->stage();
+
+		$this->assertSame( '', Write_Guard::explain_refusal( array( 'ID' => $this->live_id, 'post_status' => 'publish', 'post_title' => 'Meridian Active, Summer collection', 'post_content' => wp_slash( self::LIVE_CONTENT ), 'post_excerpt' => 'A short season.' ) ) );
+	}
+
+	/**
+	 * Explaining is only asking: nothing is written and no event fires.
+	 */
+	public function test_explaining_a_refusal_does_nothing_else(): void {
+		$staged_copy = $this->stage();
+
+		Write_Guard::explain_refusal( array( 'ID' => $this->live_id, 'post_status' => 'publish', 'post_title' => 'SneakyTitle' ) );
+
+		$this->assertSame( array(), $this->captured );
+		$this->assertSame( 0, Write_Guard::write_blocked_for( $this->live_id ) );
+		$this->assertSame( 'Meridian Active, Summer collection', $this->stored( $this->live_id, 'post_title' ) );
+		$this->assertSame( 'Meridian Active, Summer collection', $this->stored( $staged_copy->ID, 'post_title' ) );
+	}
+
+	/**
 	 * A Classic Editor first save stages, and the event names that transport.
 	 *
 	 * The surfaces own where the user lands afterwards; the data layer's answer is here.

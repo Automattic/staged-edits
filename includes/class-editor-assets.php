@@ -309,7 +309,7 @@ final class Editor_Assets {
 		$staged_copy = Staged_Copy_Repository::find_for_live( $post->ID );
 
 		if ( $staged_copy instanceof \WP_Post ) {
-			$author = get_userdata( (int) $staged_copy->post_author );
+			$author = get_userdata( Staged_Copy_Repository::staged_by( $staged_copy ) );
 
 			$context['liveId']     = $post->ID;
 			$context['stagedCopyId']   = $staged_copy->ID;

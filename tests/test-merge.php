@@ -483,6 +483,47 @@ class Test_Merge extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The completion event names who staged the change, not who wrote the article.
+	 */
+	public function test_the_completion_event_names_who_staged_the_change(): void {
+		$author = self::factory()->user->create( array( 'role' => 'author' ) );
+		$stager = get_current_user_id();
+
+		$live_id = self::factory()->post->create(
+			array(
+				'post_status'  => 'publish',
+				'post_author'  => $author,
+				'post_content' => self::PUBLISHED_CONTENT,
+			)
+		);
+
+		$copy = Staged_Copy_Repository::create( get_post( $live_id ) );
+
+		wp_update_post(
+			array(
+				'ID'           => $copy->ID,
+				'post_content' => self::STAGED_CONTENT,
+			)
+		);
+
+		$payload = null;
+		add_action(
+			'staged_edits_merge_completed',
+			static function ( $id, $data ) use ( &$payload ): void {
+				$payload = $data;
+			},
+			10,
+			2
+		);
+
+		Merge::apply( $copy->ID );
+
+		$this->assertIsArray( $payload );
+		$this->assertSame( $stager, $payload['staged_by'] );
+		$this->assertNotSame( $author, $payload['staged_by'] );
+	}
+
+	/**
 	 * A merge that proceeded over drift records what kind it was,
 	 * both in the completion event and in the one moment
 	 * the plugin announces overwriting somebody else's edit.

@@ -345,6 +345,8 @@ final class Write_Guard {
 
 		$verdict = self::classify( $postarr );
 
+		self::tell_cli( self::refusal_explanation( $verdict ) );
+
 		if ( self::BLOCK === $verdict['decision'] ) {
 			self::$blocked[ $verdict['live']->ID ] = $verdict['staged_copy']->ID;
 
@@ -371,6 +373,15 @@ final class Write_Guard {
 
 		if ( self::BLOCK_STAGED_STATUS === $verdict['decision'] ) {
 			$live_id = $verdict['live'] instanceof WP_Post ? $verdict['live']->ID : 0;
+
+			/*
+			 * Recorded against the copy, which is the post this write named.
+			 * The classic editor ignores a failed update and redirects with
+			 * "Post updated."; without this record nothing could correct it,
+			 * and the editor's typed text was gone with no word that the save
+			 * had been refused.
+			 */
+			self::$blocked[ $verdict['staged_copy']->ID ] = $verdict['staged_copy']->ID;
 
 			Events::write_blocked(
 				$verdict['staged_copy']->ID,
@@ -751,6 +762,78 @@ final class Write_Guard {
 	 */
 	public static function write_blocked_for( int $live_id ): int {
 		return isset( self::$blocked[ $live_id ] ) ? (int) self::$blocked[ $live_id ] : 0;
+	}
+
+	/**
+	 * What a refused write would be told on the command line, without refusing it.
+	 *
+	 * The refusal reaches WP-CLI as core's own `empty_content` failure --
+	 * "Content, title, and excerpt are empty." -- because the hook the guard
+	 * aborts through is the only one every transport passes and it cannot carry
+	 * an error of its own. Someone scripting against a post with staged changes
+	 * reads that the command is broken. This is the sentence printed ahead of
+	 * it, saying what actually happened and what to do.
+	 *
+	 * @param array $postarr Slashed, sanitized post data, as `wp_insert_post()` would see it.
+	 * @return string The explanation, or '' for a write that is not refused.
+	 */
+	public static function explain_refusal( array $postarr ): string {
+		return self::refusal_explanation( self::classify( $postarr ) );
+	}
+
+	/**
+	 * The explanation for one verdict.
+	 *
+	 * @param array{decision: string, live: ?WP_Post, staged_copy: ?WP_Post, changed: array<string, string>, channel: string} $verdict The verdict.
+	 * @return string The explanation, or '' when the verdict is not a refusal.
+	 */
+	private static function refusal_explanation( array $verdict ): string {
+		$live_id = $verdict['live'] instanceof WP_Post ? $verdict['live']->ID : 0;
+		$copy_id = $verdict['staged_copy'] instanceof WP_Post ? $verdict['staged_copy']->ID : 0;
+
+		switch ( $verdict['decision'] ) {
+			case self::BLOCK:
+				return sprintf(
+					/* translators: 1: published post ID, 2: staged copy ID. */
+					__( 'Staged Edits refused this write. Post %1$d has staged changes waiting in staged copy %2$d, so its title, content, and excerpt cannot be changed until they are published (wp staged-edits publish %2$d --user=<user>) or discarded. The error below is WordPress\'s own and names the wrong problem.', 'staged-edits' ),
+					$live_id,
+					$copy_id
+				);
+
+			case self::BLOCK_STAGED_STATUS:
+				return sprintf(
+					/* translators: %d: staged copy ID. */
+					__( 'Staged Edits refused this write. Post %1$d is a staged copy and cannot be given another status. Publish it with wp staged-edits publish %1$d --user=<user>, or trash it to discard it. The error below is WordPress\'s own and names the wrong problem.', 'staged-edits' ),
+					$copy_id
+				);
+
+			case self::BLOCK_MERGING:
+				return sprintf(
+					/* translators: %d: published post ID. */
+					__( 'Staged Edits refused this write. Staged changes to post %1$d are being published. Try again once that finishes, or run wp staged-edits repair %1$d if it was interrupted. The error below is WordPress\'s own and names the wrong problem.', 'staged-edits' ),
+					$live_id
+				);
+		}
+
+		return '';
+	}
+
+	/**
+	 * Prints an explanation on the command line, and nowhere else.
+	 *
+	 * A warning rather than an error: an error would end a script that is
+	 * updating many posts at the first one with staged changes, and core's own
+	 * failure for this post follows immediately either way.
+	 *
+	 * @param string $message The explanation, or '' to say nothing.
+	 * @return void
+	 */
+	private static function tell_cli( string $message ): void {
+		if ( '' === $message || 'cli' !== self::channel() || ! class_exists( '\WP_CLI' ) ) {
+			return;
+		}
+
+		\WP_CLI::warning( $message );
 	}
 
 	/**

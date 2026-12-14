@@ -125,9 +125,10 @@ final class CLI {
 				'state'      => self::state( $staged_copy->ID, $live, $stranding, $marker ),
 				'phase'      => $marker ? (string) $marker['phase'] : '',
 				'attempts'   => $marker ? (int) $marker['attempts'] : 0,
-				'staged_by'  => self::author_name( (int) $staged_copy->post_author ),
-				'staged_at'  => $staged_copy->post_modified_gmt,
-				'scheduled_for' => $sched ? $sched['at_gmt'] : '',
+				'staged_by'  => self::author_name( Staged_Copy_Repository::staged_by( $staged_copy ) ),
+				'staged_at'  => self::when( Staged_Copy_Repository::staged_at( $staged_copy ) ),
+				'last_saved' => self::when( (string) $staged_copy->post_modified_gmt ),
+				'scheduled_for' => $sched ? self::when( (string) $sched['at_gmt'] ) : '',
 			);
 		}
 
@@ -206,7 +207,7 @@ final class CLI {
 		\WP_CLI\Utils\format_items(
 			$assoc_args['format'] ?? 'table',
 			$rows,
-			array( 'staged_copy_id', 'live_id', 'live_title', 'state', 'phase', 'attempts', 'staged_by', 'staged_at', 'scheduled_for' )
+			array( 'staged_copy_id', 'live_id', 'live_title', 'state', 'phase', 'attempts', 'staged_by', 'staged_at', 'last_saved', 'scheduled_for' )
 		);
 	}
 
@@ -449,6 +450,13 @@ final class CLI {
 	/**
 	 * Every staged post, paged.
 	 *
+	 * Every registered post type, named. `'any'` reads as that and is not: it
+	 * leaves out any type registered with `exclude_from_search`, which includes
+	 * types this plugin stages -- synced patterns, navigation menus, a site's
+	 * own private type. Their copies were missing from the listing and from
+	 * `--all`, and `run-due` never fired their schedules, so on a site that
+	 * runs it from system cron they were never published at all.
+	 *
 	 * Public so `Scheduled_Publish::run_due()` can iterate the
 	 * same set `inventory()` does rather than running a second query with its
 	 * own idea of "every staged copy" to keep in step with this one.
@@ -461,7 +469,7 @@ final class CLI {
 		for ( $page = 0; $page < self::MAX_PAGES; $page++ ) {
 			$query = new WP_Query(
 				array(
-					'post_type'              => 'any',
+					'post_type'              => array_values( get_post_types() ),
 					'post_status'            => Status::NAME,
 					'posts_per_page'         => self::PAGE_SIZE,
 					'offset'                 => $page * self::PAGE_SIZE,
@@ -539,12 +547,42 @@ final class CLI {
 	}
 
 	/**
+	 * A stored GMT time, as the site's own time with its offset.
+	 *
+	 * The editor, its notices, and the posts list all show the site's time. A
+	 * bare GMT value in this listing disagreed with every one of them on any
+	 * site not in UTC, with nothing to say why. The offset is printed so the
+	 * value is still unambiguous to a script.
+	 *
+	 * @param string $gmt MySQL datetime, GMT.
+	 * @return string `Y-m-d H:i:s P` in the site's timezone, or '' when there is nothing to show.
+	 */
+	private static function when( string $gmt ): string {
+		if ( '' === $gmt || '0000-00-00 00:00:00' === $gmt ) {
+			return '';
+		}
+
+		$timestamp = strtotime( $gmt . ' GMT' );
+
+		if ( false === $timestamp ) {
+			return '';
+		}
+
+		return (string) wp_date( 'Y-m-d H:i:s P', $timestamp );
+	}
+
+	/**
 	 * A user's display name.
 	 *
 	 * @param int $user_id User ID.
-	 * @return string The name, or the ID when the user is gone.
+	 * @return string The name, the ID when the user is gone, or a word for nobody.
 	 */
 	private static function author_name( int $user_id ): string {
+		if ( $user_id <= 0 ) {
+			// Staged by code running as no user, not by a user numbered zero.
+			return '(nobody)';
+		}
+
 		$user = get_userdata( $user_id );
 
 		return $user ? $user->display_name : '#' . $user_id;
