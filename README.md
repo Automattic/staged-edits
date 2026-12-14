@@ -98,7 +98,7 @@ The plugin ships no log of its own, so on a default install the seam's use leave
 
 An integration that writes the title, content, or excerpt of a published post which happens to have a staged copy has that write refused. Its content does not reach readers until someone clears the copy.
 
-There is no filter for this, by design: the first rule above has no exemptions. Over REST the refusal is `staged_edits_live_locked` with HTTP 409, which a client can match on. From WP-CLI, XML-RPC, or an in-process `wp_update_post()` it is core's own `empty_content` failure, whose message names the wrong problem — the universal abort inside `wp_insert_post()` carries no error of its own. Subscribe to [`staged_edits_write_blocked`](#actions) for the real reason on every transport.
+There is no filter for this, by design: the first rule above has no exemptions. Over REST the refusal is `staged_edits_live_locked` with HTTP 409, which a client can match on. From WP-CLI, XML-RPC, or an in-process `wp_update_post()` it is core's own `empty_content` failure, whose message names the wrong problem — the universal abort inside `wp_insert_post()` carries no error of its own. On the command line the plugin prints a warning of its own ahead of it, naming the post, the staged copy in the way, and the command that publishes it. Subscribe to [`staged_edits_write_blocked`](#actions) for the real reason on every transport.
 
 This is louder than what it replaced, and deliberately so. It used to be an ordinary 200 with the write folded into the staged copy, which kept integrations quiet by spending somebody's staged work: the write had been composed against the published content, so it reverted every staged change it did not carry.
 
@@ -124,9 +124,9 @@ The published post keeps its ID, URL, publish date, author, comments, terms, and
 
 Title, content, and excerpt.
 
-Everything else, including status, slug, publish date, author, terms, and featured image, is copied to the staged copy for fidelity but locked. Changing any of them means editing the published post directly, which takes effect immediately — and stays available while a staged copy exists, since the published post is the only place those changes can be made. The published post's own editor notice names this while a staged copy exists, so the risk is visible rather than assumed.
+Everything else, including status, slug, publish date, author, terms, and featured image, is copied to the staged copy for fidelity but locked. Locked means two different things, and it is worth knowing which. The copy's **status** is locked on every transport: nothing but publishing or discarding takes a copy out of the staged status. The rest are locked **in the editor and over REST**, where a change is refused with `staged_edits_field_locked`. A write from WP-CLI, XML-RPC, or a plugin's `wp_update_post()` can still set a slug, date, or author on the copy. It is inert there: publishing writes only the title, content, and excerpt, so nothing else set on a copy can reach the published post. Changing any of them means editing the published post directly, which takes effect immediately — and stays available while a staged copy exists, since the published post is the only place those changes can be made. The published post's own editor notice names this while a staged copy exists, so the risk is visible rather than assumed.
 
-The staged copy's own screen does not offer these fields to begin with. The controls for the slug, publish date, author, template, format, discussion, featured image, categories, tags, and page attributes are taken off the Summary panel entirely, rather than left on screen only to be refused when the copy is saved — a value like the copy's own internal slug is not one an editor should have to look at, let alone remember to put back. The **Published post** row says where those settings live instead, and links there. The classic editor takes the same controls off its own screen, the same way, for the same reason.
+The staged copy's own screen does not offer these fields to begin with. The controls for the slug, publish date, author, template, format, discussion, featured image, categories, tags, and page attributes are taken off the Summary panel entirely, rather than left on screen only to be refused when the copy is saved — a value like the copy's own internal slug is not one an editor should have to look at, let alone remember to put back. The **Published post** row says where those settings live instead, and links there. The classic editor takes the same controls off its own screen, the same way, for the same reason. Its Publish box has no entry for the staged status, so whichever of its buttons is pressed on a staged copy saves the copy and leaves it staged; publishing happens in the block editor, as the notice above the classic editor says.
 
 This is a deliberate limit rather than an unfinished one. The review surface is core's revision screen, and core revisions only store those three fields. Staging a term change would mean staging something the review cannot show and the pre-publish snapshot cannot roll back.
 
@@ -349,7 +349,7 @@ add_action(
 array(
     'staged_copy_id' => 456,                    // the staged copy, now deleted
     'snapshot_id'    => 789,                    // revision holding the pre-merge published content
-    'staged_by'      => 12,                     // who staged it
+    'staged_by'      => 12,                     // who staged it (not the post's author; 0 if nobody was logged in)
     'forked_at'      => '2026-08-13 21:28:06',  // when staging began (GMT)
     'merged_by'      => 12,                     // who published it
     'drifted'        => true,                   // had the published post moved
@@ -453,7 +453,9 @@ Saves to a post with no staged copy then behave exactly as core does, and nothin
 wp staged-edits list
 ```
 
-Reports every staged copy, the post it stages, and its state: `healthy`, `drifted`, `live-unpublished`, `live-deleted`, `orphaned`, `merging`, or `merge-stranded`.
+Reports every staged copy of every post type, the post it stages, and its state: `healthy`, `drifted`, `live-unpublished`, `live-deleted`, `orphaned`, `schedule-refused`, `merging`, or `merge-stranded`.
+
+`staged_by` is who staged the change, which is not necessarily who wrote the post. `staged_at` is when they staged it and does not move; `last_saved` is the copy's most recent save. All three times, `scheduled_for` included, are in the site's timezone and carry their offset (`2026-12-10 14:57:42 -08:00`), so they agree with what the editor shows and are still unambiguous to a script.
 
 **To repair an interrupted merge:**
 
