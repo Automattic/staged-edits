@@ -34,16 +34,18 @@ Two rules, in this order.
 
 ### Once a staged copy exists, the staged copy owns those three fields
 
-A write that would change the title, content, or excerpt of a published post that has a staged copy is **refused**. On any transport: the block editor, the classic editor, Quick Edit, WP-CLI, XML-RPC, an application password or OAuth client, or a plugin calling `wp_update_post()`. Whatever the writer's capability, and whether or not anyone is logged in. Nothing is written on either side, and the published post keeps serving.
+A write that would change the title, content, or excerpt of a published post that has a staged copy is **refused**. On any transport: the block editor, the classic editor, Quick Edit, WP-CLI, XML-RPC, an application password or OAuth client, or a plugin calling `wp_update_post()`. Whatever the writer's capability, whatever status the same write asks for, and whether or not anyone is logged in. Nothing is written on either side, and the published post keeps serving.
 
 Nothing exempts this. Not a role, not a capability grant, not a filter. The plugin's own publishing write is the single exception, and it is scoped to the one post it is publishing.
 
 The refusal is `staged_edits_live_locked`, HTTP 409, over REST and the staging route. 409 rather than 403 because nothing is wrong with the caller: the post is in a state that has to be resolved, and the same request succeeds once it is. Its error data carries `live_id`, `staged_copy_id`, and `edit_url`.
 
-Three things follow that are easy to miss:
+Some things follow that are easy to miss:
 
 - **It is scoped to three fields, not to the post.** A write that touches no staged field (terms, meta, slug, a featured image, a sticky toggle) applies to the published post exactly as core, with no staging, no refusal, and no events. That is deliberate, and load-bearing: those fields cannot live on a staged copy at all, so the published post is the only place to change them. A write carrying both kinds is refused whole rather than half-applied.
 - **The published post is never edited from a distance.** This rule used to divert instead of refuse: the write's staged fields were redirected into the copy and answered 200. It was withdrawn because the value being diverted is composed against the *published* row. Someone editing the published post is reading published words, so their save carries the published body with one change in it, and that body has never seen the staged edits. Writing it into the copy reverted all of them. Since `post_content` is a single field, one edited paragraph replaced the whole staged body. Making the divert safe would mean merging two bodies of text, which is a diff tool this plugin does not have.
+- **It does not depend on staging still being available.** The lock is a fact about the copy, not about the settings that allowed it to be made. Turning staging off with `staged_edits_is_enabled`, turning revisions off for the post or its type, or writing from inside an autosave request does not release it. Only publishing or discarding the copy does.
+- **A status change riding along does not carry the edit through.** A write that changes a staged field and also asks for `private`, `draft`, `pending`, or `future` is refused whole. A write that changes only the status still applies, so a post with a staged copy can be unpublished, scheduled, or trashed as usual.
 - **A refusal changes nothing, so it cannot register as drift.** The published post's `post_modified` is untouched, so a refused write never makes the next publish ask about a change that did not happen.
 - **The staged copy cannot be left in any other status, by any transport.** Trash discards it, through the same posts-list action as always; nothing else publishes it except the merge. A write that tries is refused whole and announced on `staged_edits_write_blocked`, the same as a write to the published post. One path is repaired rather than refused: `wp_publish_post()` writes the status column directly and never reaches the hook the refusal lives on, so a copy it publishes is put back and `staged_edits_staged_status_reverted` says so. That is the function cron runs for a scheduled post, and it is public API any plugin may call.
 
@@ -100,12 +102,9 @@ This is louder than what it replaced, and deliberately so. It used to be an ordi
 
 Writes that touch none of the three staged fields — terms, meta, slug, featured image — are unaffected and never were.
 
-The remedies are:
+The remedy is to publish or discard the staged copy. The post returns to its first-save state.
 
-- Publish or discard the staged copy. The post returns to its first-save state.
-- Turn the plugin off with `staged_edits_is_enabled`, which stops staging site-wide while leaving existing copies contained.
-
-That is the whole list, and it is worth being clear about what is not on it. Granting the integration's account the direct-publish bypass with `staged_edits_can_publish_directly` does not help here. It decides first saves, and a granted account writing to a post that already has a copy is refused like any other. There is no setting that lets a caller write past a staged copy.
+That is the whole list, and it is worth being clear about what is not on it. Turning staging off with `staged_edits_is_enabled` stops new copies being made, and leaves the posts that already have one locked. Granting the integration's account the direct-publish bypass with `staged_edits_can_publish_directly` does not help here. It decides first saves, and a granted account writing to a post that already has a copy is refused like any other. There is no setting that lets a caller write past a staged copy.
 
 A site that runs integrations against published content should decide about this before adopting the plugin, not after.
 
@@ -354,7 +353,8 @@ The plugin implements no notification and no audit log of its own. These actions
 ### Filters
 
 ```php
-// Stage edits to published posts. Return false to disable staging entirely.
+// Stage edits to published posts. Return false to stop new staging. Posts that
+// already have a staged copy stay locked until it is published or discarded.
 apply_filters( 'staged_edits_is_enabled', bool $enabled );
 
 // Whether this user's saves may publish this post directly rather than stage.
@@ -430,7 +430,7 @@ The `function_exists()` guard keeps the integration working if this plugin is de
 add_filter( 'staged_edits_is_enabled', '__return_false' );
 ```
 
-Saves then behave exactly as core does. Existing staged copies stay registered and contained, and remain visible to the commands below. Deactivating the plugin instead would unregister the staged post status, which un-contains them (see the FAQ).
+Saves to a post with no staged copy then behave exactly as core does, and nothing new is staged. Existing staged copies stay registered and contained, and remain visible to the commands below. The posts they stage stay locked: their title, content, and excerpt are still refused on every transport, so the switch cannot put unreviewed work one save away from readers. Copies cannot be published while it is off. Discard a copy from the posts list to release its post. Deactivating the plugin instead would unregister the staged post status, which un-contains them (see the FAQ).
 
 **To find staged copies:**
 
@@ -503,7 +503,7 @@ Changes to the title, content, or excerpt of a published post whose type support
 
 **We have an integration that writes to published posts. What happens to it?**
 
-While the post it writes to has a staged copy, that write is refused with `staged_edits_live_locked` and HTTP 409, and its content does not reach readers until somebody clears the copy. No filter exempts it, and no capability grant reaches it either. Publish or discard the staged copy, or turn staging off with `staged_edits_is_enabled`. [What this means for an integration](#what-this-means-for-an-integration) covers the trade.
+While the post it writes to has a staged copy, that write is refused with `staged_edits_live_locked` and HTTP 409, and its content does not reach readers until somebody clears the copy. No filter exempts it, and no capability grant reaches it either. Publish or discard the staged copy; turning staging off with `staged_edits_is_enabled` does not release it. [What this means for an integration](#what-this-means-for-an-integration) covers the trade.
 
 **Can two people stage changes to the same post?**
 
