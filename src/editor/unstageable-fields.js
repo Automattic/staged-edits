@@ -26,7 +26,12 @@
  * `Field_Lock::locked_taxonomies()`), so a site's or plugin's own taxonomy is
  * hidden the same way core's two are.
  *
- * A stylesheet rule (`panel-rows.scss`) covers Publish, Slug, Template,
+ * On WordPress 7.2 and later the rest -- Status, Date, Slug, Author,
+ * Template, Format -- are fields in core's registry, and
+ * `includes/class-entity-fields.php` tells core not to draw them for a staged
+ * copy. Nothing here does that work; the canary below checks it happened.
+ *
+ * Before 7.2, a stylesheet rule (`panel-rows.scss`) covers Publish, Slug, Template,
  * Author, and Format, which core does not gate by panel name at all. It is
  * scoped to this plugin's own Status row the same way the existing rule that
  * hides core's Status row is: if the script never ran, nothing is
@@ -68,40 +73,102 @@ function taxonomyPanels( ctx ) {
 }
 
 /**
- * Watches the rows the stylesheet's weaker selectors hide, and the slug this
- * ticket is about, and discloses it if any of them settle visible.
+ * Whether an element takes up any room on screen.
  *
- * Failure is graceful either way: a row that stays on screen is still
- * refused at save, and the refusal now offers to undo the change
- * (`fork-navigation.js`'s `refuse()`).
- *
- * @return {void}
+ * @param {Element} el The element.
+ * @return {boolean} True when it is rendered and not hidden.
  */
-function watchHiddenRows() {
-	const selectors = [
-		'.editor-post-url__panel-dropdown',
-		'[aria-label^="Change author:"]',
-		'[aria-label^="Change format:"]',
-	];
+function isShown( el ) {
+	return !! (
+		el.offsetWidth ||
+		el.offsetHeight ||
+		el.getClientRects().length
+	);
+}
 
-	verify( 'unstageable-rows-hidden', () => {
-		const found = selectors
-			.map( ( selector ) => document.querySelector( selector ) )
-			.filter( Boolean );
+/**
+ * The locked controls of the Summary panel WordPress drew before 7.2.
+ *
+ * Each of these rows had a component of its own, so each can be found by a
+ * class or, for the two that had none, by the toggle's `aria-label`.
+ */
+const CLASSIC_CONTROLS = [
+	'.editor-post-status',
+	'.editor-post-schedule__panel-dropdown',
+	'.editor-post-url__panel-dropdown',
+	'[aria-label^="Change author:"]',
+	'[aria-label^="Change format:"]',
+];
+
+/**
+ * Whether the locked rows are off the screen, on either Summary panel.
+ *
+ * Three answers, as `verify()` expects, and what counts as "nothing to judge
+ * yet" is the part that matters. It used to be "none of the selectors I know
+ * matched", which is also exactly what a rebuilt panel looks like: WordPress
+ * 7.2 replaced every one of those rows, the check found nothing it
+ * recognised, waited out its limit, and never said a word while six locked
+ * rows sat on screen. So an unrecognised panel is now a wrong answer, not a
+ * missing one.
+ *
+ * - The panel, or this plugin's own Status row, is not mounted: nothing to
+ *   judge yet.
+ * - The older panel (it still draws `.editor-post-panel__row`): every locked
+ *   control it rendered must be hidden.
+ * - The DataForm panel (7.2 and later): no visible row may carry the label of
+ *   a locked field. The labels come from the server's own field registry
+ *   (`ctx.lockedFieldLabels`), so they match the site's language. This
+ *   plugin's own rows use a different label class and are not counted.
+ * - Neither: core changed the panel again, and what it shows is unknown.
+ *
+ * @param {Object} ctx The staging context.
+ * @return {boolean|null} True when correct, false when wrong, null to wait.
+ */
+export function lockedRowsHidden( ctx ) {
+	const summary = document.querySelector( '.editor-post-summary' );
+
+	if ( ! summary || ! summary.querySelector( '.staged-edits-status-row' ) ) {
+		return null;
+	}
+
+	if ( summary.querySelector( '.editor-post-panel__row' ) ) {
+		const found = CLASSIC_CONTROLS.map( ( selector ) =>
+			summary.querySelector( selector )
+		).filter( Boolean );
 
 		if ( ! found.length ) {
 			return null;
 		}
 
-		return found.every(
-			( el ) =>
-				! (
-					el.offsetWidth ||
-					el.offsetHeight ||
-					el.getClientRects().length
-				)
+		return found.every( ( el ) => ! isShown( el ) );
+	}
+
+	if ( summary.querySelector( '.dataforms-layouts__wrapper' ) ) {
+		const locked = new Set( ctx.lockedFieldLabels || [] );
+
+		return ! Array.from(
+			summary.querySelectorAll( '.dataforms-layouts-panel__field-label' )
+		).some(
+			( label ) =>
+				locked.has( label.textContent.trim() ) && isShown( label )
 		);
-	} );
+	}
+
+	return false;
+}
+
+/**
+ * Watches the locked rows, and discloses it if any of them settle visible.
+ *
+ * Failure is graceful either way: a row that stays on screen is still
+ * refused at save, and the refusal now offers to undo the change
+ * (`fork-navigation.js`'s `refuse()`).
+ *
+ * @param {Object} ctx The staging context.
+ * @return {void}
+ */
+function watchHiddenRows( ctx ) {
+	verify( 'unstageable-rows-hidden', () => lockedRowsHidden( ctx ) );
 }
 
 /**
@@ -128,7 +195,7 @@ export function UnstageableFields() {
 			removeEditorPanel( panel )
 		);
 
-		watchHiddenRows();
+		watchHiddenRows( ctx );
 		// `ctx` rather than `ctx.lockedTaxonomies`: the context object is a
 		// stable reference for the whole page load (`window.stagedEditsEditor`),
 		// so this still runs exactly once.

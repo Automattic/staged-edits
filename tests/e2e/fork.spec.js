@@ -25,6 +25,9 @@ const {
 	createCategory,
 	chooseCategory,
 	publishButton,
+	NOTICE_CONTENT,
+	NOTICE,
+	NOTICE_TEXT,
 } = require( './helpers' );
 
 const PUBLISHED_TEXT = 'The Summer collection launches in June.';
@@ -180,12 +183,10 @@ test.describe( 'Forking a published post', () => {
 		// accessibility live region, which is correct but is not what this
 		// asserts.
 		const staged = page
-			.locator( '.components-notice' )
+			.locator( NOTICE )
 			.filter( { hasText: 'Your edit was staged' } );
 
-		await expect(
-			staged.locator( '.components-notice__content' )
-		).toBeVisible( {
+		await expect( staged.locator( NOTICE_TEXT ) ).toBeVisible( {
 			timeout: 20_000,
 		} );
 
@@ -358,7 +359,7 @@ test.describe( 'Forking a published post', () => {
 		// be a different sentence from the server's, which tells the reader to
 		// change the field on the published post -- where this reader already is.
 		const refusal = page
-			.locator( '.components-notice__content' )
+			.locator( NOTICE_CONTENT )
 			.filter( { hasText: 'Categories cannot be staged' } );
 
 		await expect( refusal ).toBeVisible();
@@ -368,7 +369,7 @@ test.describe( 'Forking a published post', () => {
 		// is removed rather than left to stack under this one.
 		await expect(
 			page
-				.locator( '.components-notice__content' )
+				.locator( NOTICE_CONTENT )
 				.filter( { hasText: 'Updating failed' } )
 		).toHaveCount( 0 );
 
@@ -400,24 +401,20 @@ test.describe( 'Forking a published post', () => {
 		await openEditor( page, liveId );
 
 		const locked = page
-			.locator( '.components-notice' )
+			.locator( NOTICE )
 			.filter( { hasText: 'locked here until those changes' } );
 
-		await expect(
-			locked.locator( '.components-notice__content' )
-		).toBeVisible();
+		await expect( locked.locator( NOTICE_TEXT ) ).toBeVisible();
 		await expect(
 			canvasOf( page ).locator( 'p[data-type="core/paragraph"]' ).first()
 		).toHaveClass( /is-editing-disabled/ );
 
 		// The notice also names what cannot be staged: the slug is one of the
 		// fields that saves from this screen straight to the published post.
-		await expect(
-			locked.locator( '.components-notice__content' )
-		).toContainText( 'slug' );
-		await expect(
-			locked.locator( '.components-notice__content' )
-		).toContainText( 'cannot be staged' );
+		await expect( locked.locator( NOTICE_TEXT ) ).toContainText( 'slug' );
+		await expect( locked.locator( NOTICE_TEXT ) ).toContainText(
+			'cannot be staged'
+		);
 
 		// The notice carries the way over to the copy, where the second pass
 		// is made.

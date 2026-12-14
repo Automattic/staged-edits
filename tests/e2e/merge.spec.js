@@ -29,6 +29,7 @@ const {
 	canvasOf,
 	revisionsOf,
 	wp,
+	NOTICE_CONTENT,
 } = require( './helpers' );
 
 const PUBLISHED_TEXT = 'The Summer collection launches in June.';
@@ -318,7 +319,7 @@ test.describe( 'Publishing when the post has changed underneath', () => {
 		const dialog = page.getByRole( 'dialog' );
 
 		await expect(
-			dialog.locator( '.components-notice__content' ).filter( {
+			dialog.locator( NOTICE_CONTENT ).filter( {
 				hasText:
 					'The published post changed while these edits were staged',
 			} )
@@ -421,13 +422,10 @@ test.describe( 'Publishing when the post changed without its timestamp moving', 
 		await publishStagedChanges( page );
 
 		await expect(
-			page
-				.getByRole( 'dialog' )
-				.locator( '.components-notice__content' )
-				.filter( {
-					hasText:
-						'The published post changed while these edits were staged',
-				} )
+			page.getByRole( 'dialog' ).locator( NOTICE_CONTENT ).filter( {
+				hasText:
+					'The published post changed while these edits were staged',
+			} )
 		).toBeVisible();
 
 		await page
@@ -485,7 +483,7 @@ test.describe( 'Publishing when the post changed in a way the merge never writes
 		const dialog = page.getByRole( 'dialog' );
 
 		await expect(
-			dialog.locator( '.components-notice__content' ).filter( {
+			dialog.locator( NOTICE_CONTENT ).filter( {
 				hasText: 'title, content, and excerpt are unchanged',
 			} )
 		).toBeVisible();

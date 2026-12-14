@@ -23,32 +23,36 @@ const {
 	showDocumentPanel,
 	stagedCopyIdFor,
 	canvasOf,
+	coreSummaryRow,
+	hasDataFormSummary,
+	NOTICE,
+	slugValue,
+	featuredImageControl,
+	wp,
 } = require( './helpers' );
 
 const PUBLISHED_TEXT = 'The Summer collection launches in June.';
 
 /**
- * Every control this ticket takes off a staged copy's screen, and how to
- * find it -- a class where core's own markup carries one, an `aria-label`
- * prefix where it does not (`panel-rows.scss`'s own doc-block explains why
- * those two are weaker).
+ * Every control taken off a staged copy's screen, and how to find it.
+ *
+ * Core's Summary rows are found by their label (`coreSummaryRow()` explains
+ * why), with both names where WordPress renamed one: the date row was
+ * "Publish" before 7.2 and is "Date" from it. The rest sit outside the rows
+ * and keep the class core gives them.
  *
  * @param {import('@playwright/test').Page} page The page.
  * @return {Object<string, Object>} Name to locator.
  */
 function unstageableControls( page ) {
 	return {
-		'Publish (date)': page.locator(
-			'.editor-post-schedule__panel-dropdown'
-		),
-		Slug: page.locator( '.editor-post-url__panel-dropdown' ),
-		Author: page.locator( '[aria-label^="Change author:"]' ),
-		Template: page.locator(
-			'.editor-post-summary .components-dropdown-menu__toggle'
-		),
-		Format: page.locator( '[aria-label^="Change format:"]' ),
-		Discussion: page.locator( '.editor-post-discussion__panel-dropdown' ),
-		'Featured image': page.locator( '.editor-post-featured-image' ),
+		Status: coreSummaryRow( page, /^Status$/ ),
+		'Publish (date)': coreSummaryRow( page, /^(Publish|Date)$/ ),
+		Slug: coreSummaryRow( page, /^(Slug|Link)$/ ),
+		Author: coreSummaryRow( page, /^Author$/ ),
+		Template: coreSummaryRow( page, /^Template$/ ),
+		Format: coreSummaryRow( page, /^Format$/ ),
+		Discussion: coreSummaryRow( page, /^Discussion$/ ),
 		Categories: page
 			.locator( '.components-panel__body-title' )
 			.filter( { hasText: 'Categories' } ),
@@ -102,12 +106,31 @@ test.describe( 'Fields that cannot be staged', () => {
 			await expect( locator, `${ name } should be hidden` ).toBeHidden();
 		}
 
+		await expect(
+			featuredImageControl( page ),
+			'Featured image should be hidden'
+		).toBeHidden();
+
 		for ( const [ name, locator ] of Object.entries( ownRows( page ) ) ) {
 			await expect(
 				locator,
 				`${ name } should be visible`
 			).toBeVisible();
 		}
+	} );
+
+	test( 'the Excerpt row stays, because an excerpt can be staged', async ( {
+		page,
+	} ) => {
+		await openEditor( page, stagedCopyId );
+		await showDocumentPanel( page );
+
+		test.skip(
+			! ( await hasDataFormSummary( page ) ),
+			'Before WordPress 7.2 the excerpt is a panel of its own, not a Summary row.'
+		);
+
+		await expect( coreSummaryRow( page, /^Excerpt$/ ) ).toBeVisible();
 	} );
 
 	test( 'the Published post row says where those fields are changed', async ( {
@@ -150,6 +173,16 @@ test.describe( 'Fields that cannot be staged', () => {
 			'Nothing staged.'
 		);
 
+		// Core only offers Format where the active theme supports post
+		// formats, so on a theme that does not there is no row to prove
+		// visible -- and none to hide on the copy either.
+		const themeHasFormats =
+			'1' ===
+			wp( [
+				'eval',
+				'echo current_theme_supports( "post-formats" ) ? "1" : "0";',
+			] );
+
 		for ( const id of [ liveId, other ] ) {
 			await openEditor( page, id );
 			await showDocumentPanel( page );
@@ -157,6 +190,10 @@ test.describe( 'Fields that cannot be staged', () => {
 			for ( const [ name, locator ] of Object.entries(
 				unstageableControls( page )
 			) ) {
+				if ( 'Format' === name && ! themeHasFormats ) {
+					continue;
+				}
+
 				await expect(
 					locator,
 					`${ name } should be visible on post ${ id }`
@@ -202,9 +239,7 @@ test.describe( 'Fields that cannot be staged', () => {
 				.locator( '.components-panel__body-title' )
 				.filter( { hasText: 'Tags' } )
 		).toBeVisible();
-		await expect(
-			page.locator( '.editor-post-featured-image' )
-		).toBeVisible();
+		await expect( featuredImageControl( page ) ).toBeVisible();
 
 		cleanUp( other );
 	} );
@@ -298,9 +333,8 @@ test.describe( 'Undo those changes', () => {
 		 * as a whole instead.
 		 */
 		await page
-			.locator( '.components-notice', {
-				has: notice( page, 'The slug cannot be staged' ),
-			} )
+			.locator( NOTICE )
+			.filter( { hasText: 'The slug cannot be staged' } )
 			.getByRole( 'button', { name: 'Undo those changes' } )
 			.click();
 
@@ -310,9 +344,7 @@ test.describe( 'Undo those changes', () => {
 
 		await showDocumentPanel( page );
 
-		await expect(
-			page.locator( '.editor-post-url__panel-toggle' )
-		).toHaveText( originalSlug );
+		await expect( slugValue( page ) ).toHaveText( originalSlug );
 
 		await page.keyboard.press( 'ControlOrMeta+s' );
 

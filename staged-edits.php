@@ -103,6 +103,7 @@ function bootstrap(): void {
 	Capabilities::init();
 	Admin_Surfaces::init();
 	Editor_Assets::init();
+	Entity_Fields::init();
 	Merge_Resume::init();
 	Merge::init();
 	Scheduled_Publish::init();
