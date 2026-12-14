@@ -156,6 +156,19 @@ final class Write_Guard {
 	private const BLOCK_STAGED_STATUS = 'block_staged_status';
 
 	/**
+	 * A publish owns this post, so the write is refused until it finishes.
+	 *
+	 * Two writes meet it. A save to the staged copy while that copy is being
+	 * published: the publish has already read the copy, or is about to delete
+	 * it, and either way the save would be accepted and then lost. And a first
+	 * save to the published post, by someone whose save stages, in the moment
+	 * a publish has deleted its copy and not yet closed: there is no copy to
+	 * refuse it, staging cannot start one, and letting it through would be
+	 * publishing directly for the one person who may not.
+	 */
+	private const BLOCK_MERGING = 'block_merging';
+
+	/**
 	 * The write publishes on the named programmatic seam, and says so.
 	 */
 	private const CARVE_OUT = 'carve-out';
@@ -218,6 +231,17 @@ final class Write_Guard {
 	 * @var array<int, int>
 	 */
 	private static array $blocked = array();
+
+	/**
+	 * Posts whose write this request refused because a publish was in progress.
+	 *
+	 * Keyed by the post the write named, which is either post of the pair.
+	 * Separate from `$blocked` because the way out is different: there is no
+	 * staged copy to send anyone to, only a publish to wait for.
+	 *
+	 * @var array<int, true>
+	 */
+	private static array $merging = array();
 
 	/**
 	 * Whether the guard is currently writing to a staged copy.
@@ -363,6 +387,23 @@ final class Write_Guard {
 			return true;
 		}
 
+		if ( self::BLOCK_MERGING === $verdict['decision'] ) {
+			self::$merging[ (int) $postarr['ID'] ] = true;
+
+			/*
+			 * Announced as a failed staging write, which is what it is from
+			 * where a listener sits: a change that should have ended up staged
+			 * and did not. The reason names the cause. Same abort, and the
+			 * same `empty_content` caveat, as the branches above.
+			 */
+			Events::staging_write_failed(
+				$verdict['live'] instanceof WP_Post ? $verdict['live']->ID : 0,
+				'staged_edits_merge_in_progress'
+			);
+
+			return true;
+		}
+
 		if ( self::ESTABLISH === $verdict['decision'] ) {
 			$staged_copy = Staged_Copy_Repository::establish( $verdict['live'] );
 
@@ -470,6 +511,28 @@ final class Write_Guard {
 		 * variable, the opposite post.
 		 */
 		if ( Status::is_staged( $live ) ) {
+			/*
+			 * A publish in progress owns the copy. It reads the copy's fields
+			 * once and deletes the copy at the end, so a save landing in
+			 * between is accepted, answered 200, and then deleted along with
+			 * its revision. Refused instead, whatever it changes and whatever
+			 * status it asks for -- trash included, since discarding a copy
+			 * halfway through its own publish leaves the published post
+			 * carrying revisions of text that never went live.
+			 *
+			 * Two primary-key meta reads, and only on a write to a staged copy.
+			 */
+			$published = self::published_post_mid_publish( $live );
+
+			if ( $published > 0 ) {
+				$verdict['staged_copy'] = $live;
+				$verdict['live']        = get_post( $published );
+				$verdict['channel']     = self::channel();
+				$verdict['decision']    = self::BLOCK_MERGING;
+
+				return $verdict;
+			}
+
 			$target_status = isset( $postarr['post_status'] ) ? (string) $postarr['post_status'] : '';
 
 			if ( '' === $target_status || Status::NAME === $target_status || 'trash' === $target_status ) {
@@ -646,7 +709,7 @@ final class Write_Guard {
 	public static function would_divert( array $postarr ): bool {
 		return in_array(
 			self::classify( $postarr )['decision'],
-			array( self::CONTAIN, self::ESTABLISH, self::REFUSE, self::BLOCK, self::BLOCK_STAGED_STATUS ),
+			array( self::CONTAIN, self::ESTABLISH, self::REFUSE, self::BLOCK, self::BLOCK_STAGED_STATUS, self::BLOCK_MERGING ),
 			true
 		);
 	}
@@ -677,6 +740,40 @@ final class Write_Guard {
 	}
 
 	/**
+	 * Whether this request's write to a post was refused for a publish in progress.
+	 *
+	 * For the same after-the-fact surface `write_blocked_for()` serves, with a
+	 * different thing to say: nothing here needs clearing, only waiting for.
+	 *
+	 * @param int $post_id Either post of the pair, as the write named it.
+	 * @return bool True when this request refused a write to it mid-publish.
+	 */
+	public static function write_refused_mid_publish( int $post_id ): bool {
+		return isset( self::$merging[ $post_id ] );
+	}
+
+	/**
+	 * The published post a staged copy is being published to, if it is.
+	 *
+	 * Read from the copy's own pointer rather than through the validated pair:
+	 * a finishing publish clears both pointers before it deletes the copy, and
+	 * a missing pointer there must read as "no publish found" rather than be
+	 * looked up some other way.
+	 *
+	 * @param WP_Post $staged_copy The staged copy being written to.
+	 * @return int The published post's ID, or 0 when no publish is in progress.
+	 */
+	private static function published_post_mid_publish( WP_Post $staged_copy ): int {
+		$live_id = (int) get_post_meta( $staged_copy->ID, Staged_Copy_Repository::LIVE_META, true );
+
+		if ( $live_id <= 0 || null === Merge_Marker::get( $live_id ) ) {
+			return 0;
+		}
+
+		return $live_id;
+	}
+
+	/**
 	 * Decides what a first write to an unstaged post does.
 	 *
 	 * Four outcomes, mutually exclusive, at most one event between them:
@@ -688,7 +785,8 @@ final class Write_Guard {
 	 *    to it, so it is refused.
 	 * 3. No capability, but the write positively identifies as programmatic and
 	 *    the seam is open: it publishes and says so.
-	 * 4. Anything else stages.
+	 * 4. Anything else stages -- or, while a publish owns the post and no copy
+	 *    can be started, is refused until it finishes.
 	 *
 	 * A fourth answer sits before all three and announces nothing: a post staging
 	 * could not cover at all publishes as core, because there is no copy to divert
@@ -740,7 +838,20 @@ final class Write_Guard {
 		 * answer different questions: what may be created, and what must be
 		 * contained once it exists.
 		 */
-		if ( is_wp_error( Staged_Copy_Repository::can_establish( $live ) ) ) {
+		$establishable = Staged_Copy_Repository::can_establish( $live );
+
+		/*
+		 * One refusal is not "staging does not apply here". A publish in
+		 * progress means it applies and cannot start yet. The write is judged
+		 * as any other first write is, and where the answer would have been
+		 * to stage, it is refused instead: this user's saves stage, and
+		 * falling through to core published their text directly in the gap a
+		 * finishing -- or interrupted -- publish leaves behind.
+		 */
+		$merging = is_wp_error( $establishable )
+			&& 'staged_edits_merge_in_progress' === $establishable->get_error_code();
+
+		if ( is_wp_error( $establishable ) && ! $merging ) {
 			return $verdict;
 		}
 
@@ -767,7 +878,7 @@ final class Write_Guard {
 			return $verdict;
 		}
 
-		$verdict['decision'] = self::ESTABLISH;
+		$verdict['decision'] = $merging ? self::BLOCK_MERGING : self::ESTABLISH;
 
 		return $verdict;
 	}

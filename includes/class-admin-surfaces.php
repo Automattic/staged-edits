@@ -67,6 +67,11 @@ final class Admin_Surfaces {
 	private const BLOCKED_ARG = 'staged_edits_blocked';
 
 	/**
+	 * Query argument marking a classic save refused because a publish was in progress.
+	 */
+	private const MERGING_ARG = 'staged_edits_merging';
+
+	/**
 	 * Registers hooks.
 	 *
 	 * @return void
@@ -305,6 +310,10 @@ final class Admin_Surfaces {
 	public static function report_refused_save( $location, $post_id ): string {
 		$location = (string) $location;
 
+		if ( Write_Guard::write_refused_mid_publish( (int) $post_id ) ) {
+			return add_query_arg( self::MERGING_ARG, '1', remove_query_arg( 'message', $location ) );
+		}
+
 		if ( Write_Guard::write_blocked_for( (int) $post_id ) <= 0 ) {
 			return $location;
 		}
@@ -322,6 +331,17 @@ final class Admin_Surfaces {
 	 * @return void
 	 */
 	public static function refused_save_notice(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only display hint on a redirect this plugin issued; it renders a notice and nothing else.
+		if ( isset( $_GET[ self::MERGING_ARG ] ) ) {
+			printf(
+				'<div class="notice notice-error"><p>%1$s %2$s</p></div>',
+				esc_html__( 'This change was not saved.', 'staged-edits' ),
+				esc_html__( 'Staged changes to this post are being published. Try again once that finishes.', 'staged-edits' )
+			);
+
+			return;
+		}
+
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only display hint on a redirect this plugin issued; it renders a notice and nothing else.
 		if ( ! isset( $_GET[ self::BLOCKED_ARG ] ) || ! isset( $GLOBALS['post'] ) ) {
 			return;

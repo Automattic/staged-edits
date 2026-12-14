@@ -527,6 +527,35 @@ class Test_Post_List extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A copy cannot be discarded while it is being published.
+	 *
+	 * Refused before the confirmation is offered, with the copy, both pointers,
+	 * and the marker left exactly as they were.
+	 */
+	public function test_a_discard_during_a_publish_is_refused(): void {
+		Merge_Marker::start( $this->live_id, $this->staged_copy_id );
+
+		$_REQUEST = array(
+			'staged_edits_post'      => (string) $this->live_id,
+			'_wpnonce'               => wp_create_nonce( 'staged_edits_discard_' . $this->live_id ),
+			'staged_edits_confirmed' => '1',
+		);
+
+		$message = '';
+
+		try {
+			Post_List::handle_discard();
+		} catch ( \WPDieException $died ) {
+			$message = $died->getMessage();
+		}
+
+		$this->assertStringContainsString( 'being published', $message );
+		$this->assertInstanceOf( WP_Post::class, get_post( $this->staged_copy_id ) );
+		$this->assertSame( $this->staged_copy_id, Staged_Copy_Repository::find_for_live( $this->live_id )->ID );
+		$this->assertNotNull( Merge_Marker::get( $this->live_id ) );
+	}
+
+	/**
 	 * The staged copy survives until a discard is actually confirmed.
 	 */
 	public function test_the_staged_copy_survives_an_unconfirmed_discard(): void {

@@ -549,9 +549,13 @@ class Test_Scheduled_Publish extends WP_UnitTestCase {
 
 		// Exactly what Merge::claim() does, taken from outside so the merge
 		// finds the claim already held.
-		wp_cache_add( 'merge_' . $this->live_id, 1, 'staged_edits', 300 );
+		$this->assertTrue( \StagedEdits\Claim::take( 'merge_' . $this->live_id, 300 ) );
 
-		$outcome = Scheduled_Publish::fire( $this->staged_copy_id );
+		try {
+			$outcome = Scheduled_Publish::fire( $this->staged_copy_id );
+		} finally {
+			\StagedEdits\Claim::release( 'merge_' . $this->live_id );
+		}
 
 		$this->assertSame( 'skipped', $outcome['outcome'] );
 		$this->assertSame( 'merge_in_progress', $outcome['reason'] );

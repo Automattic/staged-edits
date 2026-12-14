@@ -247,6 +247,32 @@ final class Merge_Resume {
 		$staged_copy = Merge_Marker::validated_staged_copy( $live_id, $marker, $finishing );
 
 		if ( ! $staged_copy instanceof WP_Post ) {
+			$named = (int) ( $marker['staged_copy_id'] ?? 0 );
+
+			if ( $finishing && $named > 0 && ! get_post( $named ) instanceof WP_Post ) {
+				/*
+				 * The copy is gone and the marker is not. Finishing deletes
+				 * the copy and then closes the marker, so a request that died
+				 * between the two leaves exactly this: nothing to validate,
+				 * and nothing left to do but close the marker and announce the
+				 * publish. Treating it as an invalid marker left the post
+				 * stuck for good -- no repair could finish it, `--force`
+				 * included, and no new copy could be started.
+				 *
+				 * Nothing destructive is left in this phase once the copy
+				 * does not exist, so there is no unrelated post it could be
+				 * turned on, and no reason to make it wait out a cooldown.
+				 */
+				return self::decision(
+					self::ACTION_RESUME,
+					'finish_without_copy',
+					$context + array(
+						'staged_copy_id' => $named,
+						'phase'          => Merge_Marker::PHASE_FINISHING,
+					)
+				);
+			}
+
 			/*
 			 * The marker names something that is not this post's staged copy. It
 			 * drives force-deletion and reparenting, so acting on it could

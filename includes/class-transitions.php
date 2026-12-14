@@ -65,6 +65,33 @@ final class Transitions {
 		add_action( 'transition_post_status', array( __CLASS__, 'on_status_change' ), 10, 3 );
 		add_action( 'before_delete_post', array( __CLASS__, 'on_delete' ), 10, 2 );
 		add_action( 'trashed_post', array( __CLASS__, 'discard_trashed_staged_copy' ) );
+		add_filter( 'pre_trash_post', array( __CLASS__, 'keep_copy_being_published' ), 10, 2 );
+	}
+
+	/**
+	 * Stops a staged copy being trashed while it is being published.
+	 *
+	 * Trashing a copy is a discard (see `discard_trashed_staged_copy()`), and
+	 * a discard halfway through a publish deletes what the publish is working
+	 * from. The posts list refuses the same thing in words; this is the same
+	 * refusal for every other way a post gets trashed.
+	 *
+	 * @param bool|null $trash Whether to short-circuit the trash. Null lets it proceed.
+	 * @param WP_Post   $post  The post about to be trashed.
+	 * @return bool|null False to refuse, otherwise the value passed in.
+	 */
+	public static function keep_copy_being_published( $trash, $post ) {
+		if ( ! $post instanceof WP_Post || ! Status::is_staged( $post ) ) {
+			return $trash;
+		}
+
+		$live_id = (int) get_post_meta( $post->ID, Staged_Copy_Repository::LIVE_META, true );
+
+		if ( $live_id > 0 && null !== Merge_Marker::get( $live_id ) ) {
+			return false;
+		}
+
+		return $trash;
 	}
 
 	/**

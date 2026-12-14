@@ -225,6 +225,48 @@ class Test_Staged_Copy_Repository extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Unlinking an old copy leaves the post pointing at its current one.
+	 *
+	 * An old copy can outlive its place: its reverse pointer still names the
+	 * post, and the post has since moved on to another copy. Cleaning the old
+	 * one up used to delete the post's pointer whatever it named, which lifted
+	 * the lock and hid the newer copy's work.
+	 */
+	public function test_unlinking_an_old_copy_keeps_the_pointer_to_the_current_one(): void {
+		$old = Staged_Copy_Repository::create( get_post( $this->live_id ) );
+
+		// The post moves on to a second copy while the first still names it.
+		delete_post_meta( $this->live_id, Staged_Copy_Repository::STAGED_COPY_META );
+
+		$current = Staged_Copy_Repository::create( get_post( $this->live_id ) );
+
+		$this->assertNotSame( $old->ID, $current->ID );
+
+		Staged_Copy_Repository::unlink( $this->live_id, $old->ID );
+
+		$this->assertSame( '', get_post_meta( $old->ID, Staged_Copy_Repository::LIVE_META, true ) );
+		$this->assertSame( $current->ID, (int) get_post_meta( $this->live_id, Staged_Copy_Repository::STAGED_COPY_META, true ) );
+		$this->assertSame( $current->ID, Staged_Copy_Repository::find_for_live( $this->live_id )->ID );
+	}
+
+	/**
+	 * No copy is started while a publish owns the post.
+	 *
+	 * `can_establish()` says so to the callers that ask first; `establish()`
+	 * has to say so itself, because the redirected save does not ask.
+	 */
+	public function test_establish_refuses_while_a_publish_is_in_progress(): void {
+		\StagedEdits\Merge_Marker::start( $this->live_id, 0 );
+
+		$result = Staged_Copy_Repository::establish( get_post( $this->live_id ) );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'staged_edits_merge_in_progress', $result->get_error_code() );
+		$this->assertSame( 409, $result->get_error_data()['status'] );
+		$this->assertSame( '', get_post_meta( $this->live_id, Staged_Copy_Repository::STAGED_COPY_META, true ) );
+	}
+
+	/**
 	 * Pointer meta is protected, so it is never exposed over REST.
 	 */
 	public function test_pointer_meta_is_protected(): void {

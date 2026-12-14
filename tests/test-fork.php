@@ -159,6 +159,23 @@ class Test_Fork extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A save that would stage is told to wait while a publish owns the post.
+	 *
+	 * Not a generic staging failure: it has a cause the editor can wait out and
+	 * a code a client can match on, and nothing is staged or published.
+	 */
+	public function test_a_staging_save_during_a_publish_is_told_to_wait(): void {
+		\StagedEdits\Merge_Marker::start( $this->live_id, 0 );
+
+		$response = $this->update_post( $this->live_id, array( 'content' => 'Launches in July.' ) );
+
+		$this->assertSame( 409, $response->get_status() );
+		$this->assertSame( 'staged_edits_merge_in_progress', $response->as_error()->get_error_code() );
+		$this->assertSame( 'Launches in June.', get_post_field( 'post_content', $this->live_id ) );
+		$this->assertSame( '', get_post_meta( $this->live_id, Staged_Copy_Repository::STAGED_COPY_META, true ) );
+	}
+
+	/**
 	 * A user who cannot publish still stages on save.
 	 */
 	public function test_user_without_direct_publish_still_stages(): void {

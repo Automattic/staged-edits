@@ -690,6 +690,146 @@ class Test_Merge extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Kills the merge the moment the staged copy has been deleted.
+	 *
+	 * The last gap in a publish: the copy is gone and the marker is not yet
+	 * closed. Filtered to the copy itself, because deleting a post deletes its
+	 * revisions first and each of those fires the same hook.
+	 *
+	 * @return void
+	 */
+	private function merge_and_die_after_deletion(): void {
+		global $wp_current_filter;
+
+		$copy_id = $this->staged_copy_id;
+		$killer  = static function ( $post_id ) use ( $copy_id ): void {
+			if ( (int) $post_id === $copy_id ) {
+				throw new \RuntimeException( 'interrupted' );
+			}
+		};
+
+		add_action( 'deleted_post', $killer, 1 );
+
+		$stack = $wp_current_filter;
+
+		try {
+			Merge::apply( $this->staged_copy_id );
+			$this->fail( 'The merge was expected to be interrupted after the copy was deleted.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'interrupted', $e->getMessage() );
+		} finally {
+			remove_action( 'deleted_post', $killer, 1 );
+
+			// Core drops the deleted post from the cache just after this hook,
+			// which a request that died here never reached. The next request
+			// starts with an empty cache either way.
+			clean_post_cache( $copy_id );
+
+			$wp_current_filter = $stack; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Repairing state this test deliberately corrupted; see merge_and_die().
+		}
+	}
+
+	/**
+	 * An interruption just after the staged copy is deleted still finishes.
+	 *
+	 * The copy was deleted and the marker left open. Recovery used to call that
+	 * an invalid marker and surface it, which nothing could then clear: the
+	 * post could not be repaired and could not be staged again.
+	 */
+	public function test_an_interruption_after_deletion_resumes(): void {
+		$completed = array();
+		add_action(
+			'staged_edits_merge_completed',
+			static function ( $live_id, $payload ) use ( &$completed ): void {
+				$completed[] = $payload;
+			},
+			10,
+			2
+		);
+
+		$this->merge_and_die_after_deletion();
+
+		$this->assertNull( get_post( $this->staged_copy_id ), 'The fixture did not reach the gap it is meant to test.' );
+		$this->assertNotNull( Merge_Marker::get( $this->live_id ) );
+
+		$decision = \StagedEdits\Merge_Resume::decide( $this->live_id );
+
+		$this->assertSame( \StagedEdits\Merge_Resume::ACTION_RESUME, $decision['action'] );
+		$this->assertSame( 'finish_without_copy', $decision['reason'] );
+
+		\StagedEdits\Merge_Resume::run( $this->live_id );
+
+		$this->assert_merge_completed();
+		$this->assertCount( 1, $completed, 'The completion event did not fire exactly once.' );
+		$this->assertSame( $this->staged_copy_id, $completed[0]['staged_copy_id'] );
+		$this->assertNotEmpty( $completed[0]['revisions'], 'The recorded work was lost on the way to the event.' );
+
+		// And the post can be staged again, which is what being stuck prevented.
+		$this->assertTrue( Staged_Copy_Repository::can_establish( get_post( $this->live_id ) ) );
+	}
+
+	/**
+	 * The same interruption, once stranded, is finished by a forced repair.
+	 */
+	public function test_a_forced_repair_finishes_a_publish_stranded_after_deletion(): void {
+		$this->merge_and_die_after_deletion();
+
+		Merge_Marker::strand( $this->live_id );
+
+		$result = \StagedEdits\CLI::repair_post( $this->live_id, true );
+
+		$this->assertTrue( $result['revived'] );
+		$this->assertSame( 'finish_without_copy', $result['reason'] );
+		$this->assertNull( Merge_Marker::get( $this->live_id ) );
+	}
+
+	/**
+	 * A marker naming a copy that still exists, and is not this post's, is still surfaced.
+	 *
+	 * The new exit is for a copy that is gone. A marker pointing at some other
+	 * post must not be read as permission to finish.
+	 */
+	public function test_a_finishing_marker_naming_another_post_is_not_finished(): void {
+		$other = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+
+		Merge_Marker::start( $this->live_id, $other );
+		Merge_Marker::advance( $this->live_id, Merge_Marker::PHASE_FINISHING );
+
+		$decision = \StagedEdits\Merge_Resume::decide( $this->live_id );
+
+		$this->assertSame( \StagedEdits\Merge_Resume::ACTION_SURFACE, $decision['action'] );
+		$this->assertSame( 'invalid_marker', $decision['reason'] );
+		$this->assertInstanceOf( WP_Post::class, get_post( $other ) );
+	}
+
+	/**
+	 * Publishing again over an interrupted publish is refused, and loses nothing.
+	 *
+	 * The second click used to open a fresh marker over the first, discarding
+	 * the record of the snapshot taken, the revisions adopted, and the
+	 * attempts made, and then report a clean publish of nothing.
+	 */
+	public function test_a_second_publish_over_an_interrupted_one_is_refused(): void {
+		$this->merge_and_die( 'pre_post_update' );
+
+		$before = Merge_Marker::get( $this->live_id );
+
+		$this->assertNotNull( $before );
+		$this->assertNotEmpty( $before['revisions'], 'The fixture stalled before anything was recorded.' );
+
+		$second = Merge::apply( $this->staged_copy_id );
+
+		$this->assertWPError( $second );
+		$this->assertSame( 'staged_edits_merge_in_progress', $second->get_error_code() );
+		$this->assertSame( 409, $second->get_error_data()['status'] );
+		$this->assertSame( $before, Merge_Marker::get( $this->live_id ), 'The interrupted publish\'s record was overwritten.' );
+
+		// The interrupted publish is still resumable, and resumes to the end.
+		$this->resume();
+		$this->assert_merge_completed();
+	}
+
+	/**
 	 * A resumed merge does not adopt the same revision twice.
 	 */
 	public function test_a_resumed_merge_does_not_double_adopt(): void {
