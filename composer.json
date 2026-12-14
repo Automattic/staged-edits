@@ -34,6 +34,7 @@
 			"@test:e2e"
 		],
 		"test:unit": "phpunit",
+		"test:multisite": "WP_MULTISITE=1 phpunit",
 		"test:e2e": "npm run test:e2e",
 		"test:partial-failure": "phpunit --group partial-failure",
 		"test:concurrency": "phpunit --group concurrency"
@@ -41,6 +42,7 @@
 	"scripts-descriptions": {
 		"test": "Run PHPUnit and Playwright. PHPUnit needs the WordPress test library (use npm run test:php, which runs it in wp-env) and e2e needs a running wp-env (npm run env:start)",
 		"test:unit": "Run PHPUnit only",
+		"test:multisite": "Run PHPUnit as a multisite network, which is the only place the super admin tests run",
 		"test:e2e": "Run Playwright only (needs a running wp-env)"
 	}
 }

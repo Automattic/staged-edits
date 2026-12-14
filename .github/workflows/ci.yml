@@ -163,6 +163,11 @@ jobs:
       - name: Run PHPUnit
         run: npm run test:php
 
+      # The same suite as a network. A super admin exists only on multisite,
+      # and what one may do to a published post is tested nowhere else.
+      - name: Run PHPUnit (multisite)
+        run: npm run test:php:multisite
+
   # Trunk and 6.8 on a schedule only, on the lowest PHP the plugin supports.
   # Trunk so a core change that will break the plugin shows up before it ships;
   # 6.8 because it is the oldest version `Requires at least` promises and the

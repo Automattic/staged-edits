@@ -153,6 +153,29 @@ final class Capabilities {
 	}
 
 	/**
+	 * Whether a user holds a capability themselves, not by being a super admin.
+	 *
+	 * On multisite, `WP_User::has_cap()` answers yes to every primitive
+	 * capability for a network super admin, whether or not anything grants it.
+	 * That is right for core's capabilities and wrong for this one: no role
+	 * holds the direct-publish capability, on purpose, and the people most
+	 * likely to edit a published post on a network are its super admins. Every
+	 * one of them published directly with no staged copy, on every site.
+	 *
+	 * So for this capability the question is whether it was granted: on the
+	 * user's role on this site, or on the user. `allcaps` is exactly that set.
+	 *
+	 * @param int    $user_id   The user being checked.
+	 * @param string $primitive The primitive capability.
+	 * @return bool True when the user's own roles or capabilities grant it.
+	 */
+	private static function holds_explicitly( int $user_id, string $primitive ): bool {
+		$user = get_userdata( $user_id );
+
+		return $user instanceof \WP_User && ! empty( $user->allcaps[ $primitive ] );
+	}
+
+	/**
 	 * The post type's "edit others" primitive capability, or deny.
 	 *
 	 * @param int $staged_copy_id Staged copy post ID.
@@ -203,7 +226,9 @@ final class Capabilities {
 		 *
 		 * - `null`, the default, falls through to the `staged_edits_publish_directly_posts`
 		 *   capability, which no role holds. Whoever has been granted it publishes
-		 *   without staging; everyone else stages.
+		 *   without staging; everyone else stages. That includes a multisite
+		 *   super admin, who must be granted it like anyone else: being a super
+		 *   admin does not count as holding it.
 		 * - `false` forces staging, whatever the user's role says, including a
 		 *   role that has been granted the capability:
 		 *
@@ -275,7 +300,21 @@ final class Capabilities {
 			return array( 'exist' );
 		}
 
-		return array( self::primitive_for( $post_type ) );
+		$primitive = self::primitive_for( $post_type );
+
+		/*
+		 * A network super admin stages like anyone else unless the capability
+		 * was actually granted to them. Returning the primitive would not say
+		 * that: core grants a super admin every primitive but this one word.
+		 * The ways to let one publish directly are the ways for anyone -- grant
+		 * the capability to their role or their user, or answer `true` from
+		 * the filter above.
+		 */
+		if ( is_multisite() && is_super_admin( $user_id ) && ! self::holds_explicitly( $user_id, $primitive ) ) {
+			return array( 'do_not_allow' );
+		}
+
+		return array( $primitive );
 	}
 
 	/**
