@@ -1635,6 +1635,157 @@ class Test_Write_Guard extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Runs a callback once, from inside the guard's own write to a staged copy.
+	 *
+	 * A `save_post` listener for the copy, which is where another plugin's code
+	 * would be standing: the guard's `wp_update_post()` on the copy fires core's
+	 * whole save chain, and anything hooked to it runs while that write is
+	 * still in progress.
+	 *
+	 * Keyed on the copy holding the incoming text, because the copy is saved
+	 * more than once on the way: creating it fires `save_post` too, before the
+	 * guard's write and outside its exemption. Only the save that carries the
+	 * editor's words is the one under test.
+	 *
+	 * @param callable $during Called with the staged copy's ID.
+	 * @return void
+	 */
+	private function during_the_staged_copy_write( callable $during ): void {
+		$ran = false;
+
+		add_action(
+			'save_post',
+			static function ( $post_id, $post ) use ( $during, &$ran ): void {
+				if ( $ran || ! $post instanceof WP_Post || Status::NAME !== $post->post_status ) {
+					return;
+				}
+
+				if ( self::INCOMING_CONTENT !== $post->post_content ) {
+					return;
+				}
+
+				$ran = true;
+
+				$during( (int) $post_id );
+			},
+			10,
+			2
+		);
+	}
+
+	/**
+	 * A write to another locked post, made during the guard's own write, is refused.
+	 *
+	 * The guard exempted its write to a staged copy with a flag, and while the
+	 * flag was set it passed every write. A listener on the copy's save could
+	 * update a different published post that had a staged copy of its own, and
+	 * that post's lock did not apply.
+	 */
+	public function test_a_nested_write_to_another_locked_post_is_refused(): void {
+		$other_id = self::factory()->post->create(
+			array(
+				'post_status'  => 'publish',
+				'post_content' => 'Another published post.',
+			)
+		);
+
+		$other_copy = $this->stage( $other_id );
+
+		$nested = null;
+
+		$this->during_the_staged_copy_write(
+			static function () use ( $other_id, &$nested ): void {
+				$nested = wp_update_post(
+					array(
+						'ID'           => $other_id,
+						'post_content' => 'Written past the lock.',
+					)
+				);
+			}
+		);
+
+		wp_set_current_user( $this->editor_id );
+
+		wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_content' => self::INCOMING_CONTENT ) ) );
+
+		$this->assertSame( 0, $nested, 'The nested write never ran, or was let through.' );
+		$this->assertSame( 'Another published post.', $this->stored( $other_id, 'post_content' ) );
+		$this->assertSame( 'Another published post.', $this->stored( $other_copy->ID, 'post_content' ) );
+
+		// The write it was nested in is untouched: it still staged.
+		$staged_copy = Staged_Copy_Repository::find_for_live( $this->live_id );
+
+		$this->assertInstanceOf( WP_Post::class, $staged_copy );
+		$this->assertSame( self::INCOMING_CONTENT, $this->stored( $staged_copy->ID, 'post_content' ) );
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
+	}
+
+	/**
+	 * The same post ID on another site is a different post, and is not exempt.
+	 *
+	 * A listener that switches site during the copy's save and writes to the
+	 * post with the copy's ID there is writing to something else entirely.
+	 * Simulated by changing the current site ID, which is all the exemption
+	 * reads: with one database the row is the copy itself, so the write tried
+	 * is the one a copy must always refuse -- a change of status -- and it
+	 * must be refused here too.
+	 */
+	public function test_a_nested_write_on_another_site_is_not_exempt(): void {
+		$nested  = null;
+		$copy_id = 0;
+
+		$this->during_the_staged_copy_write(
+			static function ( int $id ) use ( &$nested, &$copy_id ): void {
+				$copy_id = $id;
+				$site    = $GLOBALS['blog_id'];
+
+				$GLOBALS['blog_id'] = 2; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Standing in for switch_to_blog(), on a suite with one site.
+
+				try {
+					$nested = wp_update_post(
+						array(
+							'ID'          => $id,
+							'post_status' => 'publish',
+						)
+					);
+				} finally {
+					$GLOBALS['blog_id'] = $site; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restoring the value changed above.
+				}
+			}
+		);
+
+		wp_set_current_user( $this->editor_id );
+
+		wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_content' => self::INCOMING_CONTENT ) ) );
+
+		$this->assertGreaterThan( 0, $copy_id, 'The listener never ran.' );
+		$this->assertSame( 0, $nested );
+		$this->assertSame( Status::NAME, $this->stored( $copy_id, 'post_status' ) );
+	}
+
+	/**
+	 * The exemption ends with the write it was for.
+	 */
+	public function test_the_exemption_does_not_outlive_the_staged_copy_write(): void {
+		wp_set_current_user( $this->editor_id );
+
+		wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_content' => self::INCOMING_CONTENT ) ) );
+
+		$staged_copy = Staged_Copy_Repository::find_for_live( $this->live_id );
+
+		// The same copy the guard has just written to, now outside that write.
+		$result = wp_update_post(
+			array(
+				'ID'          => $staged_copy->ID,
+				'post_status' => 'publish',
+			)
+		);
+
+		$this->assertSame( 0, $result );
+		$this->assertSame( Status::NAME, $this->stored( $staged_copy->ID, 'post_status' ) );
+	}
+
+	/**
 	 * A Classic Editor first save stages, and the event names that transport.
 	 *
 	 * The surfaces own where the user lands afterwards; the data layer's answer is here.
