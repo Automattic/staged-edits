@@ -142,13 +142,13 @@ final class Admin_Surfaces {
 	 * posts they cannot touch. `Stage_Route::can_stage()` orders itself the same
 	 * way for the same reason.
 	 *
+	 * Not gated on the kill switch: the guard decides, and it keeps refusing a
+	 * write to a post that already has a copy while staging is off. Without this
+	 * the row would re-render with the old title and no word about why.
+	 *
 	 * @return void
 	 */
 	public static function intercept_quick_edit(): void {
-		if ( ! is_enabled() ) {
-			return;
-		}
-
 		if ( ! check_ajax_referer( 'inlineeditnonce', '_inline_edit', false ) ) {
 			return;
 		}
