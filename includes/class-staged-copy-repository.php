@@ -382,6 +382,20 @@ final class Staged_Copy_Repository {
 	}
 
 	/**
+	 * Forgets which copies this request created.
+	 *
+	 * A web request never needs it: the record ends with the request. A
+	 * process that outlives one does -- a long WP-CLI run, a test suite -- so
+	 * that what it remembers about one unit of work is not carried into the
+	 * next.
+	 *
+	 * @return void
+	 */
+	public static function forget_created(): void {
+		self::$created = array();
+	}
+
+	/**
 	 * Removes a copy this request created and then could not use.
 	 *
 	 * A copy is created so that something can be written into it. If that

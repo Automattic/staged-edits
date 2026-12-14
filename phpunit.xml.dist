@@ -14,4 +14,8 @@
 			<exclude>./tests/fixtures</exclude>
 		</testsuite>
 	</testsuites>
+	<extensions>
+		<!-- Ends the "request" between tests; see the class for why. -->
+		<extension class="StagedEdits\Tests\Request_State" file="tests/fixtures/class-request-state.php"/>
+	</extensions>
 </phpunit>
