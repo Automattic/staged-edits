@@ -16,6 +16,15 @@ import {
 	openEditor, openSidebar, closeSidebar, caretToEnd, resetPost, wpcli, STATE, OUT,
 } from './lib.mjs';
 
+// The editor's notices, on either markup: WordPress 7.2 replaced the notice
+// component, so the container and its text have different classes there.
+const NOTICE = '.components-notice, .notices-inline-notices__notice';
+const NOTICE_TEXT = '.components-notice__content, .notices-inline-notices__notice';
+
+// "Monday at six", as the narration says: the next Monday after the capture
+// was last updated. A date in the past cannot be scheduled.
+const SCHEDULE = { year: '2026', month: '12', day: '21' };
+
 const { base, postId: liveId } = STATE.dev;
 const A1 = JSON.parse( fs.readFileSync( path.join( OUT, 'a1.json' ), 'utf8' ) );
 const CONFIRMED = 'Update: The reopening moves to Wednesday. Public works confirmed the date on Friday.';
@@ -81,7 +90,7 @@ const waitForCopy = async ( from ) => {
 		return m && Number( m[ 1 ] ) !== from;
 	}, { timeout: 20000 } );
 	await page.waitForSelector( 'iframe[name="editor-canvas"]' );
-	await page.locator( '.components-notice' ).first().waitFor( { timeout: 15000 } );
+	await page.locator( NOTICE ).first().waitFor( { timeout: 15000 } );
 	await page.waitForTimeout( 1500 );
 	return Number( /post=(\d+)/.exec( page.url() )[ 1 ] );
 };
@@ -110,9 +119,9 @@ const copyId = await waitForCopy( liveId );
 out.copyId = copyId;
 out.frames.a2sLanded = await seq.shot( page, 'landed on the staged copy' );
 out.frames.a2s = seq.done();
-log( 'stagedNotice', await page.locator( '.components-notice__content' ).first().innerText() );
+log( 'stagedNotice', await page.locator( NOTICE_TEXT ).first().innerText() );
 out.boxes.a2sLanded = {
-	notice: await box( page, '.components-notice' ),
+	notice: await box( page, NOTICE ),
 	newPara: await canvasBox( page, page.frameLocator( 'iframe[name="editor-canvas"]' ).locator( 'p', { hasText: 'Update: The reopening' } ) ),
 	button: await bbox( publishChanges() ),
 };
@@ -181,7 +190,7 @@ await login( colleague, base, STATE.colleague.user, STATE.colleague.pass );
 await openEditor( colleague, base, liveId );
 await openSidebar( colleague );
 await still( colleague, 'a3-colleague-open' );
-log( 'liveNotice', await colleague.locator( '.components-notice__content' ).first().innerText() );
+log( 'liveNotice', await colleague.locator( NOTICE_TEXT ).first().innerText() );
 const cats = colleague.getByRole( 'button', { name: 'Categories' } );
 if ( ( await cats.getAttribute( 'aria-expanded' ) ) === 'false' ) {
 	await cats.click();
@@ -191,7 +200,7 @@ await colleague.getByLabel( 'Transportation' ).check();
 await colleague.waitForTimeout( 400 );
 await still( colleague, 'a3-colleague-checked' );
 out.boxes.a3Colleague = {
-	notice: await box( colleague, '.components-notice' ),
+	notice: await box( colleague, NOTICE ),
 	checkbox: await colleague.getByLabel( 'Transportation' ).boundingBox(),
 	save: await box( colleague, '.editor-post-publish-button' ),
 };
@@ -224,10 +233,10 @@ await dialog.waitFor( { timeout: 15000 } );
 await page.waitForTimeout( 500 );
 await still( page, 'a3-refused' );
 log( 'refusedTitle', await dialog.locator( 'h1' ).first().innerText().catch( () => '' ) );
-log( 'refusedNotice', await dialog.locator( '.components-notice__content' ).innerText() );
+log( 'refusedNotice', await dialog.locator( NOTICE_TEXT ).innerText() );
 out.boxes.a3Refused = {
 	dialog: await dialog.boundingBox(),
-	notice: await dialog.locator( '.components-notice' ).boundingBox(),
+	notice: await dialog.locator( NOTICE ).boundingBox(),
 	overwrite: await dialog.getByRole( 'button', { name: 'Overwrite and publish' } ).boundingBox(),
 };
 
@@ -237,8 +246,8 @@ await page.waitForURL( new RegExp( `post=${ liveId }` ), { timeout: 20000 } );
 await page.waitForSelector( 'iframe[name="editor-canvas"]' );
 await page.waitForTimeout( 2500 );
 await still( page, 'a3-published' );
-log( 'publishedNotices', await page.locator( '.components-notice__content, .components-snackbar' ).allInnerTexts() );
-out.boxes.a3Published = { notice: await box( page, '.components-notice' ), snackbar: await box( page, '.components-snackbar' ) };
+log( 'publishedNotices', await page.locator( `${ NOTICE_TEXT }, .components-snackbar` ).allInnerTexts() );
+out.boxes.a3Published = { notice: await box( page, NOTICE ), snackbar: await box( page, '.components-snackbar' ) };
 await readerShot( 'a3-reader-published' );
 
 // ---- a3-schedule: stage a follow-up and schedule it ---------------------------
@@ -263,10 +272,10 @@ await openSidebar( page );
 await page.locator( '.staged-edits-schedule-row__button' ).click();
 const pop = page.locator( '.staged-edits-schedule-row__popover' );
 await pop.waitFor();
-await pop.getByLabel( 'Year', { exact: true } ).fill( '2026' );
+await pop.getByLabel( 'Year', { exact: true } ).fill( SCHEDULE.year );
 await pop.getByLabel( 'Year', { exact: true } ).press( 'Tab' );
-await pop.getByLabel( 'Month', { exact: true } ).selectOption( '10' );
-await pop.getByLabel( 'Day', { exact: true } ).fill( '26' );
+await pop.getByLabel( 'Month', { exact: true } ).selectOption( SCHEDULE.month );
+await pop.getByLabel( 'Day', { exact: true } ).fill( SCHEDULE.day );
 await pop.getByLabel( 'Day', { exact: true } ).press( 'Tab' );
 await pop.getByLabel( 'Hours', { exact: true } ).fill( '6' );
 await pop.getByLabel( 'Hours', { exact: true } ).press( 'Tab' );
@@ -284,8 +293,8 @@ await pop.getByRole( 'button', { name: 'Schedule', exact: true } ).click();
 await page.waitForTimeout( 1500 );
 await still( page, 'a3-sched-done' );
 log( 'scheduleRow', await page.locator( '.staged-edits-schedule-row' ).innerText() );
-log( 'scheduleNotices', await page.locator( '.components-notice__content' ).allInnerTexts() );
-out.boxes.a3SchedDone = { row: await box( page, '.staged-edits-schedule-row' ), notice: await box( page, '.components-notice' ) };
+log( 'scheduleNotices', await page.locator( NOTICE_TEXT ).allInnerTexts() );
+out.boxes.a3SchedDone = { row: await box( page, '.staged-edits-schedule-row' ), notice: await box( page, NOTICE ) };
 
 await page.goto( `${ base }/wp-admin/edit.php?post_type=post` );
 await page.locator( `#post-${ liveId }` ).waitFor();
@@ -341,7 +350,7 @@ await page.waitForTimeout( 2500 );
 await still( page, 'a3-discarded' );
 out.boxes.a3Discarded = { notice: await box( page, '#message, .notice-success, .updated' ) };
 log( 'discardedUrl', page.url() );
-log( 'discardedText', ( await page.locator( '#wpbody-content, .components-snackbar, .components-notice' ).first().innerText() ).slice( 0, 400 ) );
+log( 'discardedText', ( await page.locator( `#wpbody-content, .components-snackbar, ${ NOTICE }` ).first().innerText() ).slice( 0, 400 ) );
 await readerShot( 'a3-reader-final' );
 
 fs.writeFileSync( path.join( OUT, 'a3.json' ), JSON.stringify( out, null, '\t' ) );
