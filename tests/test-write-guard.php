@@ -1457,6 +1457,116 @@ class Test_Write_Guard extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A first write that loses the race to another request's copy is refused.
+	 *
+	 * The guard saw no copy when it classified the write. One exists by the
+	 * time it goes to create its own, and that copy is somebody else's work.
+	 */
+	public function test_a_first_write_that_loses_the_race_is_refused(): void {
+		wp_set_current_user( $this->editor_id );
+
+		$theirs = Other_Request::stages( $this->live_id, 'The first editor staged this.' );
+
+		$result = wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_content' => self::INCOMING_CONTENT ) ) );
+
+		$this->assertSame( 0, $result );
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
+		$this->assertSame( 'The first editor staged this.', $this->stored( $theirs, 'post_content' ) );
+		$this->assertSame( 1, Other_Request::copies_of( $this->live_id ) );
+		$this->assertSame( $theirs, Write_Guard::write_blocked_for( $this->live_id ) );
+		$this->assertCount( 1, $this->captured( 'staged_edits_write_blocked' ) );
+		$this->assertSame( array(), $this->captured( 'staged_edits_write_staged' ) );
+	}
+
+	/**
+	 * A first write whose content cannot be written leaves no copy behind.
+	 */
+	public function test_a_failed_first_content_write_leaves_no_copy(): void {
+		wp_set_current_user( $this->editor_id );
+
+		add_filter(
+			'wp_insert_post_empty_content',
+			static function ( $empty, $postarr ) {
+				if ( ! empty( $postarr['ID'] ) && isset( $postarr['post_status'] ) && Status::NAME === $postarr['post_status'] ) {
+					return true;
+				}
+
+				return $empty;
+			},
+			20,
+			2
+		);
+
+		wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_content' => self::INCOMING_CONTENT ) ) );
+
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
+		$this->assertNull( Staged_Copy_Repository::find_for_live( $this->live_id ) );
+		$this->assertSame( 0, Other_Request::copies_of( $this->live_id ) );
+		$this->assertNotEmpty( $this->captured( 'staged_edits_staging_write_failed' ) );
+	}
+
+	/**
+	 * A save that stages text and also changes the slug creates a copy with no drift.
+	 *
+	 * One classic-editor save can carry both. The text goes to the new copy and
+	 * the slug really does change on the published post, moving its modified
+	 * time past the baseline the copy had just recorded. The copy then
+	 * reported the save that created it as somebody else's change: publishing
+	 * it asked about drift, and a scheduled publish of it was refused.
+	 */
+	public function test_a_first_write_that_also_changes_another_field_does_not_drift(): void {
+		$this->age_live();
+
+		wp_set_current_user( $this->editor_id );
+
+		wp_update_post(
+			wp_slash(
+				array(
+					'ID'           => $this->live_id,
+					'post_content' => self::INCOMING_CONTENT,
+					'post_name'    => 'a-new-slug',
+				)
+			)
+		);
+
+		$staged_copy = Staged_Copy_Repository::find_for_live( $this->live_id );
+
+		$this->assertInstanceOf( WP_Post::class, $staged_copy );
+		$this->assertSame( 'a-new-slug', $this->stored( $this->live_id, 'post_name' ), 'The other field did not apply to the published post.' );
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
+		$this->assertNotSame( '2026-08-13 09:00:00', $this->stored( $this->live_id, 'post_modified_gmt' ), 'The published post was really modified, and should say so.' );
+
+		$this->assertFalse( Drift::has_drifted( $staged_copy->ID ) );
+		$this->assertSame( '', Drift::kind( $staged_copy->ID ) );
+	}
+
+	/**
+	 * A change to the published post after that save is still drift.
+	 *
+	 * The baseline follows the write that created the copy, once. It does not
+	 * follow anything after it.
+	 */
+	public function test_a_later_change_still_registers_as_drift(): void {
+		wp_set_current_user( $this->editor_id );
+
+		wp_update_post(
+			wp_slash(
+				array(
+					'ID'           => $this->live_id,
+					'post_content' => self::INCOMING_CONTENT,
+					'post_name'    => 'a-new-slug',
+				)
+			)
+		);
+
+		$staged_copy = Staged_Copy_Repository::find_for_live( $this->live_id );
+
+		$this->age_live( '2026-09-01 10:00:00' );
+
+		$this->assertTrue( Drift::has_drifted( $staged_copy->ID ) );
+	}
+
+	/**
 	 * A Classic Editor first save stages, and the event names that transport.
 	 *
 	 * The surfaces own where the user lands afterwards; the data layer's answer is here.

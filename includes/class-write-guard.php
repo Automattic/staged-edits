@@ -413,6 +413,20 @@ final class Write_Guard {
 				return true;
 			}
 
+			/*
+			 * A copy this request did not create was made by another write in
+			 * the moment since the guard looked. It is that writer's copy, so
+			 * this write is refused exactly as it would have been had the copy
+			 * been there when it was classified.
+			 */
+			if ( ! Staged_Copy_Repository::created_by_this_request( $staged_copy->ID ) ) {
+				self::$blocked[ $verdict['live']->ID ] = $staged_copy->ID;
+
+				Events::write_blocked( $staged_copy->ID, $verdict['live']->ID, $verdict['channel'] );
+
+				return true;
+			}
+
 			return self::contain( $verdict['live'], $staged_copy, $verdict['changed'] );
 		}
 
@@ -967,6 +981,18 @@ final class Write_Guard {
 		if ( self::changes_nothing_else( $data, $live ) ) {
 			$data['post_modified']     = $live->post_modified;
 			$data['post_modified_gmt'] = $live->post_modified_gmt;
+		} elseif ( isset( self::$engaged[ $live_id ], $data['post_modified_gmt'] ) ) {
+			/*
+			 * This write really does modify the published post -- a slug, a
+			 * date, an author sent along with the staged fields -- so its
+			 * modified time moves, as it should. The copy it has just created
+			 * took its drift baseline from before the write, and would read
+			 * this save as somebody else's change. The baseline follows it.
+			 */
+			Staged_Copy_Repository::rebaseline(
+				self::$engaged[ $live_id ],
+				(string) wp_unslash( (string) $data['post_modified_gmt'] )
+			);
 		}
 
 		return $data;
@@ -1044,6 +1070,10 @@ final class Write_Guard {
 		$written = self::write_to_staged_copy( $staged_copy->ID, $changed );
 
 		if ( is_wp_error( $written ) ) {
+			// The copy was created for this write alone. Left behind empty, it
+			// would refuse the retry.
+			Staged_Copy_Repository::abandon( $live->ID, $staged_copy->ID );
+
 			Events::staging_write_failed( $live->ID, $written->get_error_code() );
 
 			return true;

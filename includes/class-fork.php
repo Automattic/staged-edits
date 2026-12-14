@@ -204,11 +204,28 @@ final class Fork {
 				: self::staging_failed();
 		}
 
+		/*
+		 * A copy this request did not create was made by another save that
+		 * got there first. `refuse_locked_live_post()` saw no copy a moment
+		 * ago; there is one now, and this save gets the answer it would have
+		 * got had it arrived a moment later. Its content is not written in.
+		 */
+		if ( ! Staged_Copy_Repository::created_by_this_request( $staged_copy->ID ) ) {
+			Events::write_blocked( $staged_copy->ID, $live->ID, Write_Guard::channel() );
+
+			return Staged_Copy_Repository::live_locked_error( $live, $staged_copy );
+		}
+
 		if ( ! Staged_Copy_Repository::pointers_agree( $live->ID, $staged_copy->ID ) ) {
+			Staged_Copy_Repository::abandon( $live->ID, $staged_copy->ID );
+
 			return self::staging_failed();
 		}
 
 		if ( ! self::write_staged_content( $staged_copy->ID, $prepared_post ) ) {
+			// Not left behind: an empty copy would refuse the editor's retry.
+			Staged_Copy_Repository::abandon( $live->ID, $staged_copy->ID );
+
 			return self::staging_failed();
 		}
 

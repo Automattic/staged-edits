@@ -313,6 +313,80 @@ class Test_Stage_Route extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Fails the content write to a staged copy, and only that write.
+	 *
+	 * An update of a staged row, so the copy's own insert still succeeds: this
+	 * is the failure after the copy exists, for instance another plugin
+	 * vetoing the save.
+	 *
+	 * @return callable The filter, so a test can remove it.
+	 */
+	private function fail_content_writes(): callable {
+		$filter = static function ( $empty, $postarr ) {
+			if ( ! empty( $postarr['ID'] ) && isset( $postarr['post_status'] ) && Status::NAME === $postarr['post_status'] ) {
+				return true;
+			}
+
+			return $empty;
+		};
+
+		add_filter( 'wp_insert_post_empty_content', $filter, 20, 2 );
+
+		return $filter;
+	}
+
+	/**
+	 * A failed content write leaves no copy behind, so the retry can stage.
+	 *
+	 * The copy used to stay: created, linked, and holding only the published
+	 * text. The editor's retry was then refused because the post "has staged
+	 * changes waiting", pointing at a copy with none of their words in it.
+	 */
+	public function test_a_failed_content_write_leaves_no_copy_to_block_the_retry(): void {
+		$filter = $this->fail_content_writes();
+
+		$response = $this->stage( $this->live_id, array( 'content' => 'Launches in July.' ) );
+
+		$this->assertSame( 500, $response->get_status() );
+		$this->assertSame( 'staged_edits_staging_failed', $response->as_error()->get_error_code() );
+		$this->assertNull( Staged_Copy_Repository::find_for_live( $this->live_id ) );
+		$this->assertSame( 0, Other_Request::copies_of( $this->live_id ) );
+
+		remove_filter( 'wp_insert_post_empty_content', $filter, 20 );
+
+		$retry = $this->stage( $this->live_id, array( 'content' => 'Launches in July.' ) );
+
+		$this->assertSame( 200, $retry->get_status() );
+		$this->assertSame(
+			'Launches in July.',
+			get_post_field( 'post_content', Staged_Copy_Repository::find_for_live( $this->live_id )->ID )
+		);
+	}
+
+	/**
+	 * Two editors staging at once: the second is refused, not written into the first's copy.
+	 *
+	 * The second request passed its checks before the first had created
+	 * anything. It is handed the first's copy and used to write its own
+	 * content over it, then report success.
+	 */
+	public function test_a_request_that_loses_the_race_does_not_overwrite_the_winner(): void {
+		$theirs = Other_Request::stages( $this->live_id, 'The first editor\'s staged text.' );
+
+		$response = $this->stage( $this->live_id, array( 'content' => 'The second editor\'s text.' ) );
+
+		$this->assertSame( 409, $response->get_status() );
+		$this->assertSame( 'staged_edits_live_locked', $response->as_error()->get_error_code() );
+		$this->assertSame( $theirs, $response->as_error()->get_error_data()['staged_copy_id'] );
+
+		clean_post_cache( $theirs );
+
+		$this->assertSame( 'The first editor\'s staged text.', get_post_field( 'post_content', $theirs ) );
+		$this->assertSame( 1, Other_Request::copies_of( $this->live_id ) );
+		$this->assertSame( 'Launches in June.', get_post_field( 'post_content', $this->live_id ) );
+	}
+
+	/**
 	 * The kill switch closes the route.
 	 */
 	public function test_the_kill_switch_closes_the_route(): void {
