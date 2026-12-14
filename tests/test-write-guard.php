@@ -1457,6 +1457,55 @@ class Test_Write_Guard extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A first write that loses the race to another request's copy is refused.
+	 *
+	 * The guard saw no copy when it classified the write. One exists by the
+	 * time it goes to create its own, and that copy is somebody else's work.
+	 */
+	public function test_a_first_write_that_loses_the_race_is_refused(): void {
+		wp_set_current_user( $this->editor_id );
+
+		$theirs = Other_Request::stages( $this->live_id, 'The first editor staged this.' );
+
+		$result = wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_content' => self::INCOMING_CONTENT ) ) );
+
+		$this->assertSame( 0, $result );
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
+		$this->assertSame( 'The first editor staged this.', $this->stored( $theirs, 'post_content' ) );
+		$this->assertSame( 1, Other_Request::copies_of( $this->live_id ) );
+		$this->assertSame( $theirs, Write_Guard::write_blocked_for( $this->live_id ) );
+		$this->assertCount( 1, $this->captured( 'staged_edits_write_blocked' ) );
+		$this->assertSame( array(), $this->captured( 'staged_edits_write_staged' ) );
+	}
+
+	/**
+	 * A first write whose content cannot be written leaves no copy behind.
+	 */
+	public function test_a_failed_first_content_write_leaves_no_copy(): void {
+		wp_set_current_user( $this->editor_id );
+
+		add_filter(
+			'wp_insert_post_empty_content',
+			static function ( $empty, $postarr ) {
+				if ( ! empty( $postarr['ID'] ) && isset( $postarr['post_status'] ) && Status::NAME === $postarr['post_status'] ) {
+					return true;
+				}
+
+				return $empty;
+			},
+			20,
+			2
+		);
+
+		wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_content' => self::INCOMING_CONTENT ) ) );
+
+		$this->assertSame( self::LIVE_CONTENT, $this->stored( $this->live_id, 'post_content' ) );
+		$this->assertNull( Staged_Copy_Repository::find_for_live( $this->live_id ) );
+		$this->assertSame( 0, Other_Request::copies_of( $this->live_id ) );
+		$this->assertNotEmpty( $this->captured( 'staged_edits_staging_write_failed' ) );
+	}
+
+	/**
 	 * A Classic Editor first save stages, and the event names that transport.
 	 *
 	 * The surfaces own where the user lands afterwards; the data layer's answer is here.

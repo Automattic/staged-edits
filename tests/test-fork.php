@@ -176,6 +176,50 @@ class Test_Fork extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A redirected save that loses the race is refused, not written into the winner's copy.
+	 */
+	public function test_a_save_that_loses_the_race_does_not_overwrite_the_winner(): void {
+		$theirs = Other_Request::stages( $this->live_id, 'The first editor\'s staged text.' );
+
+		$response = $this->update_post( $this->live_id, array( 'content' => 'The second editor\'s text.' ) );
+
+		$this->assertSame( 409, $response->get_status() );
+		$this->assertSame( 'staged_edits_live_locked', $response->as_error()->get_error_code() );
+
+		clean_post_cache( $theirs );
+
+		$this->assertSame( 'The first editor\'s staged text.', get_post_field( 'post_content', $theirs ) );
+		$this->assertSame( 1, Other_Request::copies_of( $this->live_id ) );
+		$this->assertSame( 'Launches in June.', get_post_field( 'post_content', $this->live_id ) );
+	}
+
+	/**
+	 * A redirected save whose content write fails leaves no copy behind.
+	 */
+	public function test_a_failed_content_write_leaves_no_copy(): void {
+		add_filter(
+			'wp_insert_post_empty_content',
+			static function ( $empty, $postarr ) {
+				if ( ! empty( $postarr['ID'] ) && isset( $postarr['post_status'] ) && \StagedEdits\Status::NAME === $postarr['post_status'] ) {
+					return true;
+				}
+
+				return $empty;
+			},
+			20,
+			2
+		);
+
+		$response = $this->update_post( $this->live_id, array( 'content' => 'Launches in July.' ) );
+
+		$this->assertTrue( $response->is_error() );
+		$this->assertSame( 'staged_edits_staging_failed', $response->as_error()->get_error_code() );
+		$this->assertNull( Staged_Copy_Repository::find_for_live( $this->live_id ) );
+		$this->assertSame( 0, Other_Request::copies_of( $this->live_id ) );
+		$this->assertSame( 'Launches in June.', get_post_field( 'post_content', $this->live_id ) );
+	}
+
+	/**
 	 * A user who cannot publish still stages on save.
 	 */
 	public function test_user_without_direct_publish_still_stages(): void {

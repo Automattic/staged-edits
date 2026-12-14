@@ -267,6 +267,106 @@ class Test_Staged_Copy_Repository extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A second request arriving behind the first is handed the first's copy.
+	 *
+	 * The other request has created and linked a copy; this one still holds
+	 * "no copy" in its cache. It used to insert a second copy and overwrite the
+	 * pointer, orphaning the first editor's work. Under the claim it asks the
+	 * database again, finds the copy, and makes nothing.
+	 */
+	public function test_a_second_request_gets_the_first_requests_copy(): void {
+		$theirs = Other_Request::stages( $this->live_id );
+
+		$copy = Staged_Copy_Repository::create( get_post( $this->live_id ) );
+
+		$this->assertInstanceOf( WP_Post::class, $copy );
+		$this->assertSame( $theirs, $copy->ID );
+		$this->assertSame( 1, Other_Request::copies_of( $this->live_id ), 'A second copy was created.' );
+		$this->assertFalse( Staged_Copy_Repository::created_by_this_request( $copy->ID ) );
+	}
+
+	/**
+	 * A request that loses the claim waits for the winner's copy and returns it.
+	 */
+	public function test_a_request_that_loses_the_claim_gets_the_winners_copy(): void {
+		$claim = 'fork_' . $this->live_id;
+
+		$this->assertTrue( \StagedEdits\Claim::take( $claim, 300 ) );
+
+		$theirs = Other_Request::stages( $this->live_id );
+
+		try {
+			$copy = Staged_Copy_Repository::create( get_post( $this->live_id ) );
+		} finally {
+			\StagedEdits\Claim::release( $claim );
+		}
+
+		$this->assertInstanceOf( WP_Post::class, $copy );
+		$this->assertSame( $theirs, $copy->ID );
+		$this->assertSame( 1, Other_Request::copies_of( $this->live_id ) );
+	}
+
+	/**
+	 * If the winner's copy never appears, the loser creates nothing and says so.
+	 *
+	 * Refusing is the safe answer to not knowing: creating a copy here is how
+	 * two of them came to exist.
+	 */
+	public function test_a_request_that_loses_the_claim_creates_nothing(): void {
+		$claim = 'fork_' . $this->live_id;
+
+		$this->assertTrue( \StagedEdits\Claim::take( $claim, 300 ) );
+
+		try {
+			$result = Staged_Copy_Repository::create( get_post( $this->live_id ) );
+		} finally {
+			\StagedEdits\Claim::release( $claim );
+		}
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'staged_edits_fork_race_unresolved', $result->get_error_code() );
+		$this->assertSame( 409, $result->get_error_data()['status'] );
+		$this->assertSame( 0, Other_Request::copies_of( $this->live_id ) );
+	}
+
+	/**
+	 * The claim is given back, so the next request can stage.
+	 */
+	public function test_creating_a_copy_releases_the_claim(): void {
+		$copy = Staged_Copy_Repository::create( get_post( $this->live_id ) );
+
+		$this->assertTrue( Staged_Copy_Repository::created_by_this_request( $copy->ID ) );
+		$this->assertTrue( \StagedEdits\Claim::take( 'fork_' . $this->live_id, 300 ) );
+
+		\StagedEdits\Claim::release( 'fork_' . $this->live_id );
+	}
+
+	/**
+	 * Abandoning removes a copy this request made, and both pointers.
+	 */
+	public function test_abandoning_removes_a_copy_this_request_created(): void {
+		$copy = Staged_Copy_Repository::create( get_post( $this->live_id ) );
+
+		$this->assertTrue( Staged_Copy_Repository::abandon( $this->live_id, $copy->ID ) );
+		$this->assertNull( get_post( $copy->ID ) );
+		$this->assertSame( '', get_post_meta( $this->live_id, Staged_Copy_Repository::STAGED_COPY_META, true ) );
+	}
+
+	/**
+	 * Abandoning does nothing to a copy somebody else made.
+	 */
+	public function test_abandoning_leaves_somebody_elses_copy_alone(): void {
+		$theirs = Other_Request::stages( $this->live_id );
+
+		$this->assertFalse( Staged_Copy_Repository::abandon( $this->live_id, $theirs ) );
+
+		wp_cache_delete( $this->live_id, 'post_meta' );
+
+		$this->assertInstanceOf( WP_Post::class, get_post( $theirs ) );
+		$this->assertSame( $theirs, Staged_Copy_Repository::find_for_live( $this->live_id )->ID );
+	}
+
+	/**
 	 * Pointer meta is protected, so it is never exposed over REST.
 	 */
 	public function test_pointer_meta_is_protected(): void {

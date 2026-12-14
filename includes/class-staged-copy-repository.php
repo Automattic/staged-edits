@@ -73,6 +73,36 @@ final class Staged_Copy_Repository {
 	public const STAGED_FIELDS = array( 'post_title', 'post_content', 'post_excerpt' );
 
 	/**
+	 * How long a claim on creating a post's copy survives its holder.
+	 */
+	private const FORK_CLAIM_TTL = 300;
+
+	/**
+	 * How many times a request that lost the claim looks for the winner's copy.
+	 */
+	private const FORK_WAIT_TRIES = 10;
+
+	/**
+	 * Microseconds between those looks. A tenth of a second: a second in all.
+	 */
+	private const FORK_WAIT_INTERVAL = 100000;
+
+	/**
+	 * Staged copies this request created, keyed by copy ID.
+	 *
+	 * Request-scoped, because the question is about this request: did it make
+	 * this copy, or was it handed one somebody else made? The answer decides
+	 * two things no stored value can. A request may write its content only
+	 * into a copy it made -- writing into one it was handed is the overwrite
+	 * the lock on a published post exists to prevent, arriving by a race. And
+	 * it may delete a copy only if it made it, when the write that was the
+	 * copy's whole reason fails.
+	 *
+	 * @var array<int, true>
+	 */
+	private static array $created = array();
+
+	/**
 	 * Builds the deterministic slug for a live post's staged copy.
 	 *
 	 * Embeds the live post ID, so it is unique by construction and can never
@@ -342,7 +372,59 @@ final class Staged_Copy_Repository {
 	}
 
 	/**
+	 * Whether this request created a staged copy, rather than being handed it.
+	 *
+	 * @param int $staged_copy_id Staged copy post ID.
+	 * @return bool True when `create()` made this copy during this request.
+	 */
+	public static function created_by_this_request( int $staged_copy_id ): bool {
+		return isset( self::$created[ $staged_copy_id ] );
+	}
+
+	/**
+	 * Removes a copy this request created and then could not use.
+	 *
+	 * A copy is created so that something can be written into it. If that
+	 * write fails, the copy is left holding the published text and nothing
+	 * else, and it is not harmless: the editor's retry is refused because the
+	 * post now "has staged changes waiting", pointing at a copy with none of
+	 * their words in it.
+	 *
+	 * Does nothing to a copy this request did not create. That one is somebody
+	 * else's, however this request came to be holding it.
+	 *
+	 * @param int $live_id        Published post ID.
+	 * @param int $staged_copy_id Staged copy post ID.
+	 * @return bool True when the copy was removed.
+	 */
+	public static function abandon( int $live_id, int $staged_copy_id ): bool {
+		if ( ! self::created_by_this_request( $staged_copy_id ) ) {
+			return false;
+		}
+
+		unset( self::$created[ $staged_copy_id ] );
+
+		self::unlink( $live_id, $staged_copy_id );
+		wp_delete_post( $staged_copy_id, true );
+
+		return true;
+	}
+
+	/**
 	 * Creates a staged copy for a published post, or returns the existing one.
+	 *
+	 * One request at a time, per post. "Is there a copy? No. Make one." is two
+	 * steps, and two editors saving the same post in the same moment both got
+	 * "no" and both made one. The later pointer won, the earlier editor's copy
+	 * was orphaned with their work in it, and both were told it had gone well.
+	 * So the two steps happen under a claim, and the question is asked again
+	 * once it is held -- past the object cache, which on a site without a
+	 * persistent one still holds this request's answer from before the other
+	 * request wrote.
+	 *
+	 * A request that does not get the claim waits briefly for the winner's
+	 * copy and returns that. Its caller must not treat it as its own: see
+	 * `created_by_this_request()`.
 	 *
 	 * @param WP_Post $live The published post being staged.
 	 * @return WP_Post|WP_Error The staged copy, or an error when staging cannot be established.
@@ -354,6 +436,68 @@ final class Staged_Copy_Repository {
 			return $existing;
 		}
 
+		$claim = 'fork_' . $live->ID;
+
+		if ( ! Claim::take( $claim, self::FORK_CLAIM_TTL ) ) {
+			return self::await_other_fork( $live->ID );
+		}
+
+		try {
+			$existing = self::find_for_live_uncached( $live->ID );
+
+			if ( $existing instanceof WP_Post ) {
+				return $existing;
+			}
+
+			return self::insert( $live );
+		} finally {
+			Claim::release( $claim );
+		}
+	}
+
+	/**
+	 * The copy another request is creating right now, once it exists.
+	 *
+	 * @param int $live_id Published post ID.
+	 * @return WP_Post|WP_Error The other request's copy, or an error if it never appeared.
+	 */
+	private static function await_other_fork( int $live_id ) {
+		for ( $try = 0; $try < self::FORK_WAIT_TRIES; $try++ ) {
+			$existing = self::find_for_live_uncached( $live_id );
+
+			if ( $existing instanceof WP_Post ) {
+				return $existing;
+			}
+
+			usleep( self::FORK_WAIT_INTERVAL );
+		}
+
+		return new WP_Error(
+			'staged_edits_fork_race_unresolved',
+			__( 'Someone else is staging a change to this post right now. Try again in a moment.', 'staged-edits' ),
+			array( 'status' => 409 )
+		);
+	}
+
+	/**
+	 * Finds the staged copy for a live post as the database has it now.
+	 *
+	 * @param int $live_id Published post ID.
+	 * @return WP_Post|null The staged copy, or null when there is none.
+	 */
+	private static function find_for_live_uncached( int $live_id ): ?WP_Post {
+		wp_cache_delete( $live_id, 'post_meta' );
+
+		return self::find_for_live( $live_id );
+	}
+
+	/**
+	 * Inserts the staged copy and links it. Called under the creation claim.
+	 *
+	 * @param WP_Post $live The published post being staged.
+	 * @return WP_Post|WP_Error The staged copy, or an error when it could not be created.
+	 */
+	private static function insert( WP_Post $live ) {
 		$fields = array(
 			'post_type'      => $live->post_type,
 			'post_status'    => Status::NAME,
@@ -401,9 +545,11 @@ final class Staged_Copy_Repository {
 		update_post_meta( $live->ID, self::STAGED_COPY_META, (int) $staged_copy_id );
 
 		/*
-		 * Settle the race. Two editors saving at once both read "no staged copy" and
-		 * both insert; whichever forward pointer landed last is the winner. The
-		 * loser holds no editor content yet, so discarding it is clean.
+		 * Read the pointer back. The claim is what stops two requests reaching
+		 * this line together; this is for the case it cannot cover, where a
+		 * claim was released early by a cache flush or outlived by a slow
+		 * request. Whichever forward pointer landed last is the winner, and
+		 * the loser holds no editor content yet, so discarding it is clean.
 		 */
 		$winner_id = (int) get_post_meta( $live->ID, self::STAGED_COPY_META, true );
 
@@ -426,6 +572,8 @@ final class Staged_Copy_Repository {
 				__( 'Could not establish a staged copy of this post.', 'staged-edits' )
 			);
 		}
+
+		self::$created[ $staged_copy->ID ] = true;
 
 		return $staged_copy;
 	}

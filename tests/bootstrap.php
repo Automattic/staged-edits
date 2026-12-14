@@ -36,3 +36,5 @@ tests_add_filter(
 );
 
 require $staged_edits_tests_dir . '/includes/bootstrap.php';
+
+require_once __DIR__ . '/fixtures/class-other-request.php';

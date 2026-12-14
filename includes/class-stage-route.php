@@ -233,15 +233,30 @@ final class Stage_Route {
 
 		// The revision, merge-marker, type, and no-existing-copy preconditions ran
 		// in `can_stage()`, which dispatch guarantees ran before this. `establish()`
-		// therefore creates rather than finds, and this route never writes into a
-		// copy it did not just make.
+		// therefore creates rather than finds -- unless another request created
+		// one in between, which is checked below.
 		$staged_copy = Staged_Copy_Repository::establish( $live );
 
 		if ( is_wp_error( $staged_copy ) ) {
 			return $staged_copy;
 		}
 
+		/*
+		 * `can_stage()` saw no copy, so one that this request did not create
+		 * was made by somebody else in the meantime. It holds their change.
+		 * This request's content was composed against the published post and
+		 * does not go into it, for the same reason a second staging request
+		 * is refused: it gets the same answer that one would.
+		 */
+		if ( ! Staged_Copy_Repository::created_by_this_request( $staged_copy->ID ) ) {
+			Events::write_blocked( $staged_copy->ID, $live->ID, Write_Guard::channel() );
+
+			return Staged_Copy_Repository::live_locked_error( $live, $staged_copy );
+		}
+
 		if ( ! Staged_Copy_Repository::pointers_agree( $live->ID, $staged_copy->ID ) ) {
+			Staged_Copy_Repository::abandon( $live->ID, $staged_copy->ID );
+
 			return new WP_Error(
 				'staged_edits_staging_failed',
 				__( 'The change was not staged. The published post is unchanged, and your edits are still here.', 'staged-edits' ),
@@ -250,6 +265,10 @@ final class Stage_Route {
 		}
 
 		if ( ! self::write_staged_content( $staged_copy->ID, $request ) ) {
+			// The copy exists only to hold this write. Left behind, it would
+			// refuse the retry on behalf of a change it does not contain.
+			Staged_Copy_Repository::abandon( $live->ID, $staged_copy->ID );
+
 			return new WP_Error(
 				'staged_edits_staging_failed',
 				__( 'The change was not staged. The published post is unchanged, and your edits are still here.', 'staged-edits' ),

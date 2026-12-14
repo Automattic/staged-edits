@@ -522,6 +522,10 @@ While the post it writes to has a staged copy, that write is refused with `stage
 
 They share one staged copy. The second editor is told staged changes exist, and by whom, before they save, and is sent to the copy to make their change there rather than on the published post.
 
+If two editors save the same unstaged post in the same moment, one of them creates the copy and the other is refused with `staged_edits_live_locked`, exactly as if they had saved a moment later. Their text stays in their editor; nothing of it is written over the first editor's copy. Creating a copy is serialized per post, so a post never ends up with two.
+
+A save that creates a copy and then cannot write to it — another plugin vetoing the write, say — removes the copy again, so the retry is not refused on behalf of a change that never landed.
+
 **What happens if the published post is unpublished or deleted?**
 
 The staged copy is kept, never deleted and never promoted to a published post. It is marked as unable to publish and says why in the editor. If the post is published again, the staged copy can be published as normal, reporting anything that changed while it was away.
