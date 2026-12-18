@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-18T15:15:16+00:00\n"
-"Project-Id-Version: Staged Edits 0.3.0-alpha.3\n"
+"POT-Creation-Date: 2026-12-18T16:18:20+00:00\n"
+"Project-Id-Version: Staged Edits 0.3.0-alpha.4\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staged-edits\n"
 "X-Domain: staged-edits\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -153,7 +153,7 @@ msgstr ""
 msgid "Your edit was staged instead of updating the published post. Opening the staged copy."
 msgstr ""
 
-#: includes/class-fork.php:471
+#: includes/class-fork.php:461
 msgid "Your change was not saved. The published post is unchanged, and your edits are still in the editor -- copy them somewhere safe and try again."
 msgstr ""
 
@@ -167,13 +167,13 @@ msgstr ""
 msgid "Staging is currently disabled."
 msgstr ""
 
-#: includes/class-merge-route.php:113
+#: includes/class-merge-route.php:129
 #: includes/class-merge.php:74
 #: includes/class-scheduled-publish.php:140
 msgid "There is nothing staged to publish."
 msgstr ""
 
-#: includes/class-merge-route.php:121
+#: includes/class-merge-route.php:136
 #: includes/class-merge.php:82
 #: includes/class-scheduled-publish.php:148
 msgid "You are not allowed to publish these changes."

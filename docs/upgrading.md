@@ -6,7 +6,7 @@ What changes between releases that a site has to know about before updating.
 
 ## 0.3.0
 
-**Requires WordPress 6.9 or later.** Since 0.3.0-alpha.3 the plugin no longer supports WordPress 6.8.
+**Requires WordPress 6.9 or later.** Since 0.3.0-alpha.4 the plugin no longer supports WordPress 6.8.
 
 ### The rename from Save without Publish
 
