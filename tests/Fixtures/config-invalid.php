@@ -1,6 +1,6 @@
 <?php
 /**
- * Defined, but not usable: the setting is not one of the recognised policies.
+ * Defined, but not usable: the setting is not one of the recognized policies.
  *
  * @package StagedEdits
  */

@@ -32,7 +32,7 @@ export const SCHEDULE_CHANGED = 'staged-edits-schedule-changed';
  * DOM code watching core's header and cannot read a React context. It needs
  * the one fact this holds: whether pressing the button would publish ahead of
  * a schedule. Seeded from the page-load context so it is right before the
- * provider has mounted, and kept in step by the provider afterwards.
+ * provider has mounted, and kept in step by the provider afterward.
  */
 let scheduledNow = !! context().scheduledFor;
 

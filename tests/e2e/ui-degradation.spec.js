@@ -228,7 +228,7 @@ test.describe( 'When the editor chrome cannot attach', () => {
 
 		/*
 		 * The end of the chain: the server refused to publish a staged copy,
-		 * the middleware recognised the refusal by its code rather than by any
+		 * the middleware recognized the refusal by its code rather than by any
 		 * piece of markup, and the merge this plugin owns ran anyway. One round
 		 * trip slower than the takeover, and the same outcome.
 		 */

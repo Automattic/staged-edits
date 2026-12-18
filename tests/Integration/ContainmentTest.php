@@ -2,7 +2,7 @@
 /**
  * Containment tests.
  *
- * These assert core's behaviour, not the plugin's. The containment guarantee is
+ * These assert core's behavior, not the plugin's. The containment guarantee is
  * that registering the status as internal makes WordPress itself exclude staged copies
  * everywhere, so a mocked assertion that a filter ran would prove nothing.
  *

@@ -148,7 +148,7 @@ class TransitionsTest extends TestCase {
 	/**
 	 * A staged copy whose live post is gone says what it staged.
 	 *
-	 * Nothing can resolve the title afterwards, so a staged copy nobody can
+	 * Nothing can resolve the title afterward, so a staged copy nobody can
 	 * identify would be nearly as useless as a deleted one.
 	 */
 	public function test_a_deleted_live_post_is_recorded_by_title(): void {
@@ -182,7 +182,7 @@ class TransitionsTest extends TestCase {
 	}
 
 	/**
-	 * Re-publishing clears the stranded mark and restores ordinary behaviour.
+	 * Re-publishing clears the stranded mark and restores ordinary behavior.
 	 */
 	public function test_republishing_clears_the_stranded_mark(): void {
 		$recovered = 0;

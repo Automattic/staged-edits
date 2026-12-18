@@ -99,7 +99,7 @@ export function useReviewUrl( ctx ) {
  * Shared by every notice and snackbar action that reads rather than works,
  * so a new tab opens the same way everywhere this editor offers one: by
  * hand, on click, rather than through a component option a given
- * WordPress version may or may not honour (the
+ * WordPress version may or may not honor (the
  * snackbar's own `openInNewTab` is silently ignored below WordPress 7.0).
  *
  * @param {string} label The link text.

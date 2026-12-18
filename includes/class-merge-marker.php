@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Lives on the live post as one protected meta value. Absence is
  * meaningful: it means no merge is in flight, which is how recovery tells a
  * healthy staged copy from a wedged one. That is why every phase transition writes
- * before the step it describes, never after -- a marker written afterwards
+ * before the step it describes, never after -- a marker written afterward
  * would be absent for exactly the crash it exists to describe.
  *
  * The attempt budget is not defensive padding. The step most likely to fail is
@@ -324,7 +324,7 @@ final class Merge_Marker {
 		 * merge turns out to have been wrong.
 		 *
 		 * `drifted` with `override` is the pair that cannot be reconstructed
-		 * afterwards: together they record whether the published post had moved
+		 * afterward: together they record whether the published post had moved
 		 * and which exact state the editor confirmed against before overwriting
 		 * it.
 		 *

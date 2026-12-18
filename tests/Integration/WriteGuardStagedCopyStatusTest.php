@@ -305,7 +305,7 @@ class WriteGuardStagedCopyStatusTest extends TestCase {
 	/**
 	 * The staged copy stays out of reach, which is what the status is for.
 	 */
-	public function test_the_copy_is_not_publicly_queryable_afterwards(): void {
+	public function test_the_copy_is_not_publicly_queryable_afterward(): void {
 		wp_publish_post( $this->staged_copy_id );
 
 		$found = get_posts(

@@ -36,7 +36,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * would have changed. That triple is API, not an incident identifier, and it is
  * documented here the way `staged_edits_staged` is:
  *
- * - The code is what the editor's own request middleware keys on to recognise a
+ * - The code is what the editor's own request middleware keys on to recognize a
  *   click that reached core's publish control on a staged copy and turn it back
  *   into the staging flow, so renaming it turns a recoverable round-trip into a
  *   dead end for anyone running an older or newer bundle than the server.
@@ -72,7 +72,7 @@ final class Field_Lock {
 	 * Request parameters that may not change a staged copy.
 	 *
 	 * Each maps to the post field or concept it would alter. `status` is the
-	 * dangerous one — it is what the editor's Publish button sends, and honouring
+	 * dangerous one — it is what the editor's Publish button sends, and honoring
 	 * it would publish staged content directly.
 	 *
 	 * `categories` and `tags` are not here: they are two entries of

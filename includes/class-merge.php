@@ -247,7 +247,7 @@ final class Merge {
 		$from = array_search( $phase, Merge_Marker::PHASES, true );
 
 		if ( false === $from ) {
-			return new WP_Error( 'staged_edits_unknown_phase', __( 'Cannot resume from an unrecognised state.', 'staged-edits' ) );
+			return new WP_Error( 'staged_edits_unknown_phase', __( 'Cannot resume from an unrecognized state.', 'staged-edits' ) );
 		}
 
 		$reached = static function ( string $candidate ) use ( $from ): bool {
@@ -286,7 +286,7 @@ final class Merge {
 		if ( $reached( Merge_Marker::PHASE_ADOPTING ) ) {
 			Merge_Marker::advance( $live_id, Merge_Marker::PHASE_ADOPTING );
 
-			// Recorded before the move, like the attachment set: afterwards the
+			// Recorded before the move, like the attachment set: afterward the
 			// revisions are no longer the staged copy's and the set cannot be
 			// worked out again.
 			$marker   = Merge_Marker::get( $live_id );
@@ -540,7 +540,7 @@ final class Merge {
 	 * stays atomic on a site with no persistent object cache.
 	 *
 	 * The honest limit: a cache flush releases the claim early. That is why
-	 * idempotence, and the marker check under the claim, are the real defence.
+	 * idempotence, and the marker check under the claim, are the real defense.
 	 *
 	 * @param int $live_id Live post ID.
 	 * @return bool True when the claim was taken.

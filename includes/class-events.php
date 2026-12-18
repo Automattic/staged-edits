@@ -156,7 +156,7 @@ final class Events {
 	/**
 	 * Announces that a save reached the backstop instead of the staging route.
 	 *
-	 * The block editor's own protocol is the staging route: it recognises a save
+	 * The block editor's own protocol is the staging route: it recognizes a save
 	 * that will stage and sends it to `POST /staged-edits/v1/stage/{id}` deliberately.
 	 * The redirect-on-save fork underneath it stays as the floor, because a
 	 * protocol that depends on a script having loaded is not a guarantee. But it

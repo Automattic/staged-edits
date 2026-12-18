@@ -189,7 +189,7 @@ class FieldLockTest extends TestCase {
 	/**
 	 * The refusal shape is contract, not an incident identifier.
 	 *
-	 * The editor's request middleware keys on this code to recognise a click that
+	 * The editor's request middleware keys on this code to recognize a click that
 	 * reached core's publish control on a staged copy and turn it back into the
 	 * staging flow. Renaming it, or moving the field name out of the error data,
 	 * turns a recoverable round-trip into a dead end for every bundle that is not

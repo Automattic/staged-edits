@@ -102,9 +102,9 @@ class PostListTest extends TestCase {
 	}
 
 	/**
-	 * A post with staged changes is labelled.
+	 * A post with staged changes is labeled.
 	 */
-	public function test_a_post_with_a_staged_copy_is_labelled(): void {
+	public function test_a_post_with_a_staged_copy_is_labeled(): void {
 		$states = apply_filters( 'display_post_states', array(), get_post( $this->live_id ) );
 
 		$this->assertArrayHasKey( 'staged_edits', $states );
@@ -112,25 +112,25 @@ class PostListTest extends TestCase {
 	}
 
 	/**
-	 * A post without staged changes is not labelled.
+	 * A post without staged changes is not labeled.
 	 */
-	public function test_a_post_without_a_staged_copy_is_not_labelled(): void {
+	public function test_a_post_without_a_staged_copy_is_not_labeled(): void {
 		$other = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 
 		$this->assertSame( array(), apply_filters( 'display_post_states', array(), get_post( $other ) ) );
 	}
 
 	/**
-	 * The staged copy itself is not labelled as holding staged changes.
+	 * The staged copy itself is not labeled as holding staged changes.
 	 */
-	public function test_a_staged_copy_is_not_labelled(): void {
+	public function test_a_staged_copy_is_not_labeled(): void {
 		$this->assertSame( array(), apply_filters( 'display_post_states', array(), get_post( $this->staged_copy_id ) ) );
 	}
 
 	/**
 	 * A staged copy whose live post cannot receive it reads differently.
 	 */
-	public function test_a_stranded_staged_copy_is_labelled_distinctly(): void {
+	public function test_a_stranded_staged_copy_is_labeled_distinctly(): void {
 		wp_update_post(
 			array(
 				'ID'          => $this->live_id,
@@ -151,7 +151,7 @@ class PostListTest extends TestCase {
 	/**
 	 * A staged copy with an active schedule reads distinctly.
 	 */
-	public function test_a_scheduled_staged_copy_is_labelled_distinctly(): void {
+	public function test_a_scheduled_staged_copy_is_labeled_distinctly(): void {
 		$at = gmdate( 'Y-m-d\TH:i:s\Z', time() + HOUR_IN_SECONDS );
 
 		Scheduled_Publish::schedule( $this->staged_copy_id, $at, get_current_user_id() );
@@ -171,7 +171,7 @@ class PostListTest extends TestCase {
 	 * A staged copy whose last scheduled run was refused reads distinctly,
 	 * and no longer as scheduled.
 	 */
-	public function test_a_schedule_refused_staged_copy_is_labelled_distinctly(): void {
+	public function test_a_schedule_refused_staged_copy_is_labeled_distinctly(): void {
 		update_post_meta(
 			$this->staged_copy_id,
 			Scheduled_Publish::REFUSED_META,

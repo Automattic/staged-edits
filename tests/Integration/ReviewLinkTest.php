@@ -289,7 +289,7 @@ class ReviewLinkTest extends TestCase {
 		$this->assertSame( 'editor', Review_Link::surface() );
 
 		add_filter( 'staged_edits_review_surface', fn () => 'nonsense', 30 );
-		$this->assertSame( 'editor', Review_Link::surface(), 'An unrecognised value must fall back to the newer, more common surface rather than nothing.' );
+		$this->assertSame( 'editor', Review_Link::surface(), 'An unrecognized value must fall back to the newer, more common surface rather than nothing.' );
 	}
 
 	/**

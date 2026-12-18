@@ -27,7 +27,7 @@ use WP_REST_Request;
  *
  * The refusal replaced a divert, and these tests are where the difference is
  * pinned. The divert also kept the live post intact, so a suite that only checked
- * the live row would have passed on both behaviours. What it did not keep intact
+ * the live row would have passed on both behaviors. What it did not keep intact
  * was the staged copy: the diverted value was composed against the published row,
  * so it reverted staged work it never carried. Every test below therefore asserts
  * *both* rows, and the staged-copy assertion is the load-bearing one.
@@ -1247,7 +1247,7 @@ class WriteGuardTest extends TestCase {
 	 * The same save through a plain `wp_update_post()` publishes too.
 	 *
 	 * The transport decides nothing for someone who may publish. This is the
-	 * behaviour that was already true and must stay true.
+	 * behavior that was already true and must stay true.
 	 */
 	public function test_a_capability_holder_first_write_publishes_on_any_transport(): void {
 		wp_set_current_user( $this->publisher_id );
@@ -1616,7 +1616,7 @@ class WriteGuardTest extends TestCase {
 	/**
 	 * A Classic Editor first save stages, and the event names that transport.
 	 *
-	 * The surfaces own where the user lands afterwards; the data layer's answer is here.
+	 * The surfaces own where the user lands afterward; the data layer's answer is here.
 	 */
 	public function test_a_classic_editor_first_write_stages(): void {
 		wp_set_current_user( $this->editor_id );

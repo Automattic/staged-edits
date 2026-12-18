@@ -272,7 +272,7 @@ class ScheduledPublishTest extends TestCase {
 	/**
 	 * A past time is refused, but a time within the grace window is not.
 	 */
-	public function test_a_past_time_is_refused_but_grace_is_honoured(): void {
+	public function test_a_past_time_is_refused_but_grace_is_honored(): void {
 		$past = gmdate( 'Y-m-d\TH:i:s\Z', time() - HOUR_IN_SECONDS );
 
 		$result = Scheduled_Publish::schedule( $this->staged_copy_id, $past, $this->scheduler_id );

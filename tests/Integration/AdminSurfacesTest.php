@@ -63,7 +63,7 @@ class AdminSurfacesTest extends TestCase {
 	 * Registers the same meta boxes, at the same ids and contexts, core
 	 * registers for a post before `add_meta_boxes` fires. What this file
 	 * proves is that this plugin's own removal runs after them and finds
-	 * them -- core registering them by these names is core's own behaviour,
+	 * them -- core registering them by these names is core's own behavior,
 	 * not this plugin's to test.
 	 *
 	 * @return void

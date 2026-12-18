@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * Every read of the constant goes through here, and nothing here is required:
  * an undefined constant, a value that is not an array, and a setting that is
- * missing or unrecognised all mean "use the plugin's own default". The plugin
+ * missing or unrecognized all mean "use the plugin's own default". The plugin
  * behaves exactly as it does without the Integration Center until someone
  * sets a value, and a bad value can never stop it loading.
  *
@@ -61,7 +61,7 @@ final class Config {
 	public const DRIFT_POLICIES = array( 'never', 'non_content', 'always' );
 
 	/**
-	 * The policy used when none is set, or the one set is not recognised.
+	 * The policy used when none is set, or the one set is not recognized.
 	 */
 	public const DEFAULT_DRIFT_POLICY = 'never';
 
@@ -145,7 +145,7 @@ final class Config {
 	}
 
 	/**
-	 * The drift policy in force: a recognised setting, or `never`.
+	 * The drift policy in force: a recognized setting, or `never`.
 	 *
 	 * @return string One of `DRIFT_POLICIES`.
 	 */

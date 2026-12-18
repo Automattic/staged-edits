@@ -131,7 +131,7 @@ class StageRouteTest extends TestCase {
 	 *
 	 * This route is the deliberate first save. Asking it to stage again over an
 	 * existing copy is the destructive case at the polite door: the request was
-	 * composed in an editor showing the published words, so honouring it would
+	 * composed in an editor showing the published words, so honoring it would
 	 * replace the first pass rather than add to it.
 	 */
 	public function test_staging_twice_is_refused(): void {

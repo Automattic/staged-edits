@@ -747,7 +747,7 @@ final class Post_List {
 			self::confirm( $live_id, $staged_copy );
 		}
 
-		// Read before the delete; afterwards there is nothing left to ask.
+		// Read before the delete; afterward there is nothing left to ask.
 		$post_type = $staged_copy->post_type;
 
 		Staged_Copy_Repository::unlink( $live_id, $staged_copy->ID );

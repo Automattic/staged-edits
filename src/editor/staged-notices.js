@@ -206,7 +206,7 @@ export function statusSentence( ctx ) {
  * A block editor notice can only carry markup through `__unstableHTML`, which
  * core documents as unstable and reserves the right to remove. This uses it
  * anyway, for one link, and watches it: `verifyNoticeLink()` below discloses the
- * day it stops being honoured, because the failure would otherwise be a sentence
+ * day it stops being honored, because the failure would otherwise be a sentence
  * with visible tags in it.
  *
  * Everything interpolated is escaped, and nothing but this path ever asks for

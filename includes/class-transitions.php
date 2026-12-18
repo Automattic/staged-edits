@@ -181,7 +181,7 @@ final class Transitions {
 	 * post keeps a pointer to something that is no longer a valid staged copy.
 	 *
 	 * So it becomes the same operation the posts list offers -- pointers
-	 * cleared, then force-deleted. The intent behind the click is honoured
+	 * cleared, then force-deleted. The intent behind the click is honored
 	 * exactly; only the mechanism differs.
 	 *
 	 * The trash itself is allowed to happen and then undone at the end of the

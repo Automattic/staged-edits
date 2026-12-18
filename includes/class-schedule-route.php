@@ -108,7 +108,7 @@ final class Schedule_Route {
 	 * Cancels the schedule.
 	 *
 	 * @param WP_REST_Request $request The request.
-	 * @return WP_REST_Response Always succeeds; cancelling an unscheduled copy is not an error.
+	 * @return WP_REST_Response Always succeeds; canceling an unscheduled copy is not an error.
 	 */
 	public static function handle_unschedule( WP_REST_Request $request ) {
 		Scheduled_Publish::unschedule( (int) $request['id'] );

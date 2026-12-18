@@ -134,7 +134,7 @@ A scheduled publish time (below) is not staged either, for the same reason the p
 
 ## Publishing a staged change
 
-While a staged copy is open, the editor's own header buttons are renamed and re-aimed: **Publish** becomes **Publish changes** and publishes the change to the live post, and **Save draft** becomes **Save changes**, since a staged copy is not a draft of an unpublished post. Publishing does not ask first. The button says what it does, the Status row beside it reads **Staged**, and every merge writes the published post's previous content as a revision before writing the new one, so the act is undoable from core's own revision screen. What publishing did is said afterwards, on the published post it lands on.
+While a staged copy is open, the editor's own header buttons are renamed and re-aimed: **Publish** becomes **Publish changes** and publishes the change to the live post, and **Save draft** becomes **Save changes**, since a staged copy is not a draft of an unpublished post. Publishing does not ask first. The button says what it does, the Status row beside it reads **Staged**, and every merge writes the published post's previous content as a revision before writing the new one, so the act is undoable from core's own revision screen. What publishing did is said afterward, on the published post it lands on.
 
 Publishing saves first when there is anything unsaved in the editor, because the merge reads the staged copy from the database and words still on screen would otherwise be left behind. If that save fails, nothing is published and the published post is unchanged.
 
@@ -171,7 +171,7 @@ Whoever may publish the copy may schedule it -- the same authority `Capabilities
 
 On the staged copy, the Summary panel carries a **Publish at** row beside **Staged changes**. Unscheduled, it reads **Immediately** -- the true answer to what the next **Publish changes** does, not a placeholder for a control nobody has used yet. Opening it offers the same date and time picker core's own Publish row uses, and **Schedule**; once a time is set the row shows it, and the same control offers **Change** or **Clear**. The staged copy's own notice names the scheduled time too, and if a scheduled run was refused, a second notice says when it was due and why -- the published post changed first, the person who scheduled it can no longer publish, the pair is stranded, or staging was off at the time -- without repeating the ordinary drift warning, since a schedule refused for drift already says the more specific version of the same fact. The published post's own notice names the time as well, alongside who staged the change and what is locked here. While a time is set, the primary button reads **Publish changes now**: it still publishes immediately, and says so, because on an ordinary post core teaches that the primary button is how a schedule is confirmed. The posts list reads **Staged changes, Scheduled for** and the time, or, after a refusal, **Staged changes, Schedule stopped**.
 
-Over REST, scheduling and cancelling are their own route:
+Over REST, scheduling and canceling are their own route:
 
 ```
 POST   /staged-edits/v1/schedule/{id}   { at }
@@ -181,7 +181,7 @@ DELETE /staged-edits/v1/schedule/{id}
 200                              { scheduled: false }
 ```
 
-`at` is ISO 8601; a value with no offset is treated as site-local, exactly as the posts controller's own `date` parameter is. Cancelling a copy that was not scheduled is not an error.
+`at` is ISO 8601; a value with no offset is treated as site-local, exactly as the posts controller's own `date` parameter is. Canceling a copy that was not scheduled is not an error.
 
 **If the published post changed in between**, the default is the same one an unattended run always gets: abort, keep the copy, mark it, and say so -- there is nobody to ask, so nothing is confirmed on a schedule's behalf. The copy is not deleted and not retried; it stays exactly as staged, waiting for a person to review it, reschedule it, or publish it by hand. A site that would rather the staged words win regardless sets the `scheduled_publish_overrides_drift` config once for everyone ([docs/vip-integration.md](docs/vip-integration.md#runtime-config)), or answers `staged_edits_scheduled_publish_overrides_drift`, which wins over the config and can discriminate by what actually changed -- publishing past a category or a featured image while still asking about a change to the words themselves:
 
@@ -247,7 +247,7 @@ POST /staged-edits/v1/stage/{id}     { title?, content?, excerpt? }
 
 Anything the route cannot stage is refused rather than dropped: a request carrying a status, slug, term, or featured image change answers `staged_edits_unstageable_field` with HTTP 400, naming the fields.
 
-The route stages a first change only. Asked to stage onto a post that already has a copy, it answers `staged_edits_live_locked` with HTTP 409 and does not write, because the request was composed in an editor showing the published words and honouring it would replace what the copy holds rather than add to it.
+The route stages a first change only. Asked to stage onto a post that already has a copy, it answers `staged_edits_live_locked` with HTTP 409 and does not write, because the request was composed in an editor showing the published words and honoring it would replace what the copy holds rather than add to it.
 
 Underneath that sits the backstop. A cookie-authenticated save that reaches `/wp/v2/{type}/{id}` and would stage is redirected onto the staged copy anyway and answered:
 
@@ -345,7 +345,7 @@ add_action(
 
 `staged_edits_drift_overridden` fires only when a merge proceeds over a change made after staging began. It is the one moment the plugin knowingly overwrites somebody else's edit. `$confirmed` is the state token the editor sent back, naming the exact published state -- content included -- they were shown; `$drift_kind` is `content`, `other`, or `unknown` (below).
 
-`staged_edits_merge_completed` fires once per applied merge, after the staged copy is gone. Its payload carries what nothing can read back afterwards:
+`staged_edits_merge_completed` fires once per applied merge, after the staged copy is gone. Its payload carries what nothing can read back afterward:
 
 ```php
 array(
@@ -578,5 +578,5 @@ Several of the editor's surfaces are reached by matching a CSS class or renaming
 - **The title's read-only state.** `PostTitle` has no public read-only prop. Core has one of its own — the title is not editable while a content-only section is being edited — but it is a private selector, and only since WordPress 7.0. Applied by attribute instead, with the same canary as the label above (no upstream issue yet).
 - **The date picker's timezone, before WordPress 7.0.** `DateTimePicker` works in the site's timezone from 7.0. On 6.8 and 6.9 it works in the browser's unless it is handed a timezoneless string, so the schedule row always hands it the site's wall-clock time as one. Without that, an editor in a different timezone from the site saw one time and scheduled another.
 - **Custom post statuses in the editor.** The editor cannot render one, so the Status row is a plugin panel fill rather than a status the editor understands ([#3144](https://github.com/WordPress/gutenberg/issues/3144), [#66199](https://github.com/WordPress/gutenberg/issues/66199)).
-- **Hiding a Summary row on one post.** On WordPress 7.2 and later this has an API, and the plugin uses it: the Summary panel's rows are fields in core's registry, and a script module (`modules/entity-fields.js`, registered by `includes/class-entity-fields.php`) answers `isVisible` per record, so Date, Slug, Author, Template, and Format are not drawn for a staged copy at all. Core's Status row is a group of fields, which that check does not reach, so the module names the status properly, disables its control, and a stylesheet rule hides the row once the plugin's own Status row is on screen. Before 7.2 there is no registry, and the rows are hidden by matching core's class names. Either way a canary discloses a locked row that comes back, including on a Summary panel it does not recognise.
+- **Hiding a Summary row on one post.** On WordPress 7.2 and later this has an API, and the plugin uses it: the Summary panel's rows are fields in core's registry, and a script module (`modules/entity-fields.js`, registered by `includes/class-entity-fields.php`) answers `isVisible` per record, so Date, Slug, Author, Template, and Format are not drawn for a staged copy at all. Core's Status row is a group of fields, which that check does not reach, so the module names the status properly, disables its control, and a stylesheet rule hides the row once the plugin's own Status row is on screen. Before 7.2 there is no registry, and the rows are hidden by matching core's class names. Either way a canary discloses a locked row that comes back, including on a Summary panel it does not recognize.
 - **A header slot.** There is no registered slot in the editor header, which is why the button above is reached by selector at all. An RFC for one would retire that surgery outright.

@@ -92,7 +92,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * A sync client, headless publisher, or scheduled importer writing to a post
  * that happens to have a staged copy now gets an error where it used to get 200,
  * and its content does not reach readers until somebody clears the copy. That is
- * louder than before and it is meant to be: the previous behaviour spent
+ * louder than before and it is meant to be: the previous behavior spent
  * somebody's staged work to keep the integration quiet.
  *
  * No filter exempts a caller from this. A filter that did would be the defect
@@ -281,7 +281,7 @@ final class Write_Guard {
 	 *
 	 * Recorded so channel detection can read the request's own `X-WP-Nonce`
 	 * header rather than guessing from superglobals, and so a REST write is
-	 * recognised as one wherever `wp_insert_post()` is reached from.
+	 * recognized as one wherever `wp_insert_post()` is reached from.
 	 *
 	 * @var WP_REST_Request|null
 	 */

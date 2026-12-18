@@ -139,7 +139,7 @@ final class Upgrade {
 	 * Renames every meta key stored under an old name.
 	 *
 	 * The rows are read before they are written so their post caches can be
-	 * cleared afterwards. Without that, a request that already loaded a live
+	 * cleared afterward. Without that, a request that already loaded a live
 	 * post keeps serving its old meta and the pointer looks missing for the rest
 	 * of the request -- which is exactly when this runs.
 	 *

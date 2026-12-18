@@ -21,7 +21,7 @@ use WP_Post;
  * Quick Edit's surface cannot represent staging. The row it re-renders is
  * built from the published post, so a staged save would redisplay the old title
  * with no path to the copy and the edit would appear to have vanished. The
- * refusal is therefore the product behaviour, not a limitation being papered
+ * refusal is therefore the product behavior, not a limitation being papered
  * over -- and it is keyed on "this write would divert", never on the capability,
  * because a capability-holder editing a post that already has a staged copy hits
  * the same vanishing row.

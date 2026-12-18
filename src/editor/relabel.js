@@ -134,7 +134,7 @@ function relabelPublish( label ) {
 
 		if ( ! header ) {
 			// The editor mounts after this script runs, so wait for it rather
-			// than relabelling nothing and giving up.
+			// than relabeling nothing and giving up.
 			window.requestAnimationFrame( watch );
 
 			return;

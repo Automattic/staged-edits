@@ -332,7 +332,7 @@ final class Review_Link {
 	 * Which of the staged fields differ between the fork-time baseline and
 	 * the newest staged save.
 	 *
-	 * Whitespace-normalised the way core's own revision comparison is
+	 * Whitespace-normalized the way core's own revision comparison is
 	 * (`wp_text_diff()`), so a change that is only whitespace does not
 	 * read as a change here either.
 	 *

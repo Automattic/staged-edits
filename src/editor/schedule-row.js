@@ -308,7 +308,7 @@ export function ScheduleRow() {
 				error && error.message
 					? error.message
 					: __(
-							'The schedule could not be cancelled.',
+							'The schedule could not be canceled.',
 							'staged-edits'
 						),
 				{ id: 'staged-edits-unschedule-failed', type: 'snackbar' }

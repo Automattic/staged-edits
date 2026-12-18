@@ -228,7 +228,7 @@ export function PublishChanges() {
 	 *
 	 * The save is still the condition, though, not a formality. If it fails --
 	 * a locked field the copy cannot carry, a network that dropped -- the post
-	 * is still dirty afterwards, and nothing is published, because publishing
+	 * is still dirty afterward, and nothing is published, because publishing
 	 * would then send the older words the database is holding rather than the
 	 * ones on screen.
 	 *

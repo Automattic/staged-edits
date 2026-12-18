@@ -107,8 +107,8 @@ const CLASSIC_CONTROLS = [
  * yet" is the part that matters. It used to be "none of the selectors I know
  * matched", which is also exactly what a rebuilt panel looks like: WordPress
  * 7.2 replaced every one of those rows, the check found nothing it
- * recognised, waited out its limit, and never said a word while six locked
- * rows sat on screen. So an unrecognised panel is now a wrong answer, not a
+ * recognized, waited out its limit, and never said a word while six locked
+ * rows sat on screen. So an unrecognized panel is now a wrong answer, not a
  * missing one.
  *
  * - The panel, or this plugin's own Status row, is not mounted: nothing to

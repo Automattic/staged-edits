@@ -5,7 +5,7 @@
  * the route, the merge, every refusal. What this file proves
  * is the one thing a unit suite cannot: that the picker an editor actually
  * touches sends the time they actually chose, and that what the row and the
- * notices say afterwards is what the server actually holds -- not just what
+ * notices say afterward is what the server actually holds -- not just what
  * the row happens to render.
  */
 
@@ -423,7 +423,7 @@ test.describe( 'Publishing a staged copy at a set time', () => {
 		// Scheduled to fire almost immediately, then the published post
 		// changes before it does -- the same shape the server's own tests
 		// use, arranged here through the CLI so this test is about what the
-		// editor shows afterwards, not about reproducing drift by hand.
+		// editor shows afterward, not about reproducing drift by hand.
 		const soon = new Date( Date.now() + 5_000 ).toISOString();
 		scheduleFor( stagedCopyId, soon );
 

@@ -48,7 +48,7 @@ final class Drift {
 	/**
 	 * A byte-exact fingerprint of the fields a merge actually writes.
 	 *
-	 * Not normalised: the merge overwrites bytes, so bytes are
+	 * Not normalized: the merge overwrites bytes, so bytes are
 	 * what drift is. This is what lets a content change be told apart from
 	 * everything else that can move `post_modified_gmt` -- and, paired with
 	 * the timestamp, what lets a content change be caught even when the

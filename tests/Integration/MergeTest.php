@@ -451,7 +451,7 @@ class MergeTest extends TestCase {
 	}
 
 	/**
-	 * The completion event carries what a listener cannot read back afterwards.
+	 * The completion event carries what a listener cannot read back afterward.
 	 */
 	public function test_the_completion_event_carries_the_merge_facts(): void {
 		$staged_by = get_current_user_id();
