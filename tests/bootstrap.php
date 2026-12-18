@@ -1,40 +1,65 @@
 <?php
 /**
- * PHPUnit bootstrap.
- *
- * Containment and fail-safe behaviour are properties of WordPress core, not of
- * this plugin's code, so the suite runs against a real WordPress rather than
- * mocks.
+ * PHPUnit bootstrap file for the Staged Edits tests.
  *
  * @package StagedEdits
  */
 
 declare( strict_types = 1 );
 
-$staged_edits_autoload = dirname( __DIR__ ) . '/vendor/autoload.php';
+namespace StagedEdits\Tests;
 
-if ( ! is_readable( $staged_edits_autoload ) ) {
-	echo "Run `composer install` before the test suite.\n";
-	exit( 1 );
+use Yoast\WPTestUtils\WPIntegration;
+
+require_once dirname( __DIR__ ) . '/vendor/yoast/wp-test-utils/src/WPIntegration/bootstrap-functions.php';
+
+/*
+ * WordPress is loaded for everything but the unit suite, which is the only
+ * suite that runs without it. A run that names no suite, or filters by test
+ * name, is an integration run.
+ */
+$staged_edits_argv    = $GLOBALS['argv'] ?? array();
+$staged_edits_is_unit = false;
+
+foreach ( $staged_edits_argv as $staged_edits_key => $staged_edits_arg ) {
+	if ( '--testsuite=unit' === $staged_edits_arg ) {
+		$staged_edits_is_unit = true;
+	}
+
+	if ( '--testsuite' === $staged_edits_arg && 'unit' === ( $staged_edits_argv[ $staged_edits_key + 1 ] ?? '' ) ) {
+		$staged_edits_is_unit = true;
+	}
 }
 
-require_once $staged_edits_autoload;
+if ( $staged_edits_is_unit ) {
+	/*
+	 * Every plugin file refuses to load outside WordPress. The unit suite is
+	 * outside WordPress on purpose, so it says where WordPress would have been.
+	 */
+	if ( ! defined( 'ABSPATH' ) ) {
+		define( 'ABSPATH', dirname( __DIR__ ) . '/' );
+	}
 
-$staged_edits_tests_dir = getenv( 'WP_TESTS_DIR' );
+	require_once dirname( __DIR__ ) . '/vendor/autoload.php';
 
-if ( ! $staged_edits_tests_dir ) {
-	$staged_edits_tests_dir = dirname( __DIR__ ) . '/vendor/wp-phpunit/wp-phpunit';
+	return;
 }
 
+$staged_edits_tests_dir = WPIntegration\get_path_to_wp_test_dir();
+
+// Give access to tests_add_filter() function.
 require_once $staged_edits_tests_dir . '/includes/functions.php';
 
-tests_add_filter(
+// Manually load the plugin being tested.
+\tests_add_filter(
 	'muplugins_loaded',
 	static function (): void {
 		require dirname( __DIR__ ) . '/staged-edits.php';
 	}
 );
 
-require $staged_edits_tests_dir . '/includes/bootstrap.php';
-
-require_once __DIR__ . '/fixtures/class-other-request.php';
+/*
+ * Bootstrap WordPress. This will also load the Composer autoload file, the PHPUnit Polyfills
+ * and the custom autoloader for the TestCase and the mock object classes.
+ */
+WPIntegration\bootstrap_it();

@@ -1,0 +1,534 @@
+<?php
+/**
+ * Quick Edit refusal and Classic Editor arrival tests.
+ *
+ * @package StagedEdits
+ */
+
+declare( strict_types = 1 );
+
+namespace StagedEdits\Tests\Integration;
+
+use StagedEdits\Admin_Surfaces;
+use StagedEdits\Capabilities;
+use StagedEdits\Staged_Copy_Repository;
+use StagedEdits\Tests\Fixtures\QuickEditDied;
+use WP_Post;
+
+/**
+ * Quick Edit refuses rather than staging, and refuses only when it must.
+ *
+ * Quick Edit's surface cannot represent staging. The row it re-renders is
+ * built from the published post, so a staged save would redisplay the old title
+ * with no path to the copy and the edit would appear to have vanished. The
+ * refusal is therefore the product behaviour, not a limitation being papered
+ * over -- and it is keyed on "this write would divert", never on the capability,
+ * because a capability-holder editing a post that already has a staged copy hits
+ * the same vanishing row.
+ */
+class QuickEditTest extends TestCase {
+
+	/**
+	 * The published post.
+	 *
+	 * @var int
+	 */
+	private int $live_id;
+
+	/**
+	 * A user whose saves publish.
+	 *
+	 * @var int
+	 */
+	private int $publisher_id;
+
+	/**
+	 * A user whose saves stage.
+	 *
+	 * @var int
+	 */
+	private int $editor_id;
+
+	/**
+	 * Events fired during a test, oldest first.
+	 *
+	 * @var array<int, array<string, mixed>>
+	 */
+	private array $captured = array();
+
+	/**
+	 * Publishes a post and subscribes to the events this unit can fire.
+	 */
+	protected function setUp(): void {
+		parent::setUp();
+
+		$this->publisher_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+
+		// No role holds the direct-publish capability, so a user who publishes
+		// rather than stages is one a site granted it to.
+		get_user_by( 'id', $this->publisher_id )->add_cap( Capabilities::PUBLISH_DIRECTLY_POSTS );
+
+		$editor = get_user_by( 'id', self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$editor->add_cap( 'publish_posts', false );
+		$this->editor_id = $editor->ID;
+
+		wp_set_current_user( $this->publisher_id );
+
+		$this->live_id = self::factory()->post->create(
+			array(
+				'post_status'  => 'publish',
+				'post_title'   => 'Meridian Active, Summer collection',
+				'post_content' => 'Launches in June.',
+				'post_excerpt' => 'A short season.',
+			)
+		);
+
+		$this->captured = array();
+
+		add_action(
+			'staged_edits_stage_refused',
+			function ( $live_id, $channel, $user_id ): void {
+				$this->captured[] = array(
+					'event'   => 'staged_edits_stage_refused',
+					'live_id' => (int) $live_id,
+					'channel' => (string) $channel,
+					'user_id' => (int) $user_id,
+				);
+			},
+			10,
+			3
+		);
+
+		add_action(
+			'staged_edits_write_blocked',
+			function ( $staged_copy_id, $live_id, $channel, $user_id ): void {
+				$this->captured[] = array(
+					'event'          => 'staged_edits_write_blocked',
+					'staged_copy_id' => (int) $staged_copy_id,
+					'live_id'        => (int) $live_id,
+					'channel'        => (string) $channel,
+					'user_id'        => (int) $user_id,
+				);
+			},
+			10,
+			4
+		);
+
+		add_action(
+			'staged_edits_write_staged',
+			function ( $staged_copy_id, $live_id, $channel, $user_id ): void {
+				$this->captured[] = array(
+					'event'          => 'staged_edits_write_staged',
+					'staged_copy_id' => (int) $staged_copy_id,
+					'live_id'        => (int) $live_id,
+					'channel'        => (string) $channel,
+					'user_id'        => (int) $user_id,
+				);
+			},
+			10,
+			4
+		);
+
+		add_action(
+			'staged_edits_published_via_carveout',
+			function ( $live_id, $channel, $user_id ): void {
+				$this->captured[] = array(
+					'event'   => 'staged_edits_published_via_carveout',
+					'live_id' => (int) $live_id,
+					'channel' => (string) $channel,
+					'user_id' => (int) $user_id,
+				);
+			},
+			10,
+			3
+		);
+	}
+
+	/**
+	 * Makes this request look like core's inline-save ajax request.
+	 *
+	 * `wp_doing_ajax()` rather than the `DOING_AJAX` constant, deliberately: a
+	 * define lasts the rest of the process and would make every later test in the
+	 * suite an ajax request. `tests/test-write-guard.php` carries the same warning
+	 * about `DOING_AUTOSAVE`, which core offers no filter for. This one does.
+	 *
+	 * @return void
+	 */
+	private function doing_ajax(): void {
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter( 'wp_die_ajax_handler', array( self::class, 'die_handler' ) );
+	}
+
+	/**
+	 * A `wp_die` handler that a test can catch.
+	 *
+	 * @return callable The handler.
+	 */
+	public static function die_handler(): callable {
+		return static function ( $message = '' ): void {
+			throw new QuickEditDied( is_string( $message ) ? $message : '' );
+		};
+	}
+
+	/**
+	 * Seeds the request core's Quick Edit would send.
+	 *
+	 * Only `post_title` and `_status` come from the form: core's
+	 * `wp_ajax_inline_save()` reads content and excerpt back off the stored row
+	 * before it calls `edit_post()`, so the title is the one staged field Quick
+	 * Edit can change at all.
+	 *
+	 * @param array<string, mixed> $overrides Fields to replace.
+	 * @return void
+	 */
+	private function seed_inline_save( array $overrides = array() ): void {
+		$_POST = array_merge(
+			array(
+				'action'       => 'inline-save',
+				'post_ID'      => (string) $this->live_id,
+				'post_type'    => 'post',
+				'post_title'   => 'Meridian Active, Autumn collection',
+				'_status'      => 'publish',
+				'_inline_edit' => wp_create_nonce( 'inlineeditnonce' ),
+			),
+			$overrides
+		);
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Seeding the request, not reading one. The nonce it seeds is on the line above.
+		$_REQUEST = $_POST;
+	}
+
+	/**
+	 * Runs the priority-0 handler, returning the refusal message if it refused.
+	 *
+	 * @return string|null The message, or null when the write was let through.
+	 */
+	private function run_inline_save(): ?string {
+		try {
+			do_action( 'wp_ajax_inline-save' );
+		} catch ( QuickEditDied $died ) {
+			return $died->getMessage();
+		}
+
+		return null;
+	}
+
+	/**
+	 * Establishes a staged copy for the fixture.
+	 *
+	 * @return WP_Post The staged copy.
+	 */
+	private function stage(): WP_Post {
+		$current = get_current_user_id();
+
+		wp_set_current_user( $this->publisher_id );
+
+		$staged_copy = Staged_Copy_Repository::establish( get_post( $this->live_id ) );
+
+		wp_set_current_user( $current );
+
+		$this->assertInstanceOf( WP_Post::class, $staged_copy );
+
+		return $staged_copy;
+	}
+
+	/**
+	 * The stored value of a field, cache bypassed.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $field   Field name.
+	 * @return string The stored value.
+	 */
+	private function stored( int $post_id, string $field ): string {
+		clean_post_cache( $post_id );
+
+		return (string) get_post_field( $field, $post_id );
+	}
+
+	/**
+	 * A staging user's Quick Edit is refused, and nothing is written.
+	 */
+	public function test_a_staging_users_quick_edit_is_refused(): void {
+		wp_set_current_user( $this->editor_id );
+
+		$this->doing_ajax();
+		$this->seed_inline_save();
+
+		$message = $this->run_inline_save();
+
+		$this->assertNotNull( $message, 'Quick Edit should have refused the write.' );
+		$this->assertStringContainsString( 'This change was not saved.', $message );
+		$this->assertStringContainsString( 'staged', $message );
+		$this->assertStringContainsString( 'post=' . $this->live_id, $message );
+		$this->assertStringContainsString( 'the editor</a>', $message );
+
+		$this->assertSame( 'Meridian Active, Summer collection', $this->stored( $this->live_id, 'post_title' ) );
+		$this->assertNull( Staged_Copy_Repository::find_for_live( $this->live_id ) );
+
+		$this->assertSame(
+			array(
+				array(
+					'event'   => 'staged_edits_stage_refused',
+					'live_id' => $this->live_id,
+					'channel' => 'quickedit',
+					'user_id' => $this->editor_id,
+				),
+			),
+			$this->captured
+		);
+	}
+
+	/**
+	 * The refusal never says "pending", "unpublished changes", or "for review".
+	 *
+	 * The Vocabulary table is a gate on the string, not a preference: this plan
+	 * ships no approval step, and two of those three words name a core state this
+	 * one is not.
+	 */
+	public function test_the_refusal_uses_the_products_vocabulary(): void {
+		wp_set_current_user( $this->editor_id );
+
+		$this->doing_ajax();
+		$this->seed_inline_save();
+
+		$message = (string) $this->run_inline_save();
+
+		foreach ( array( 'pending', 'unpublished changes', 'for review', 'shadow' ) as $forbidden ) {
+			$this->assertStringNotContainsStringIgnoringCase( $forbidden, $message );
+		}
+	}
+
+	/**
+	 * A publisher's Quick Edit on an unstaged post is core's, untouched.
+	 */
+	public function test_a_publishers_quick_edit_passes_through(): void {
+		wp_set_current_user( $this->publisher_id );
+
+		$this->doing_ajax();
+		$this->seed_inline_save();
+
+		$this->assertNull( $this->run_inline_save() );
+		$this->assertSame( array(), $this->captured );
+
+		// What core's handler would do next, and it publishes.
+		wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_title' => 'Meridian Active, Autumn collection' ) ) );
+
+		$this->assertSame( 'Meridian Active, Autumn collection', $this->stored( $this->live_id, 'post_title' ) );
+		$this->assertNull( Staged_Copy_Repository::find_for_live( $this->live_id ) );
+	}
+
+	/**
+	 * A publisher's Quick Edit on a post that already has a staged copy is refused.
+	 *
+	 * The capability is not the question, and neither is the surface: the plugin refuses
+	 * this write on every transport. Quick Edit refuses it a hook earlier so the
+	 * row can say something, which is what that surface needs.
+	 *
+	 * The event is `staged_edits_write_blocked`, not `staged_edits_stage_refused`. The two mean
+	 * different things and a site counting them needs them apart: one is a write
+	 * that would have staged and had nowhere to show it, the other is a write to a
+	 * post whose staged copy already owns the field.
+	 */
+	public function test_a_publishers_quick_edit_is_refused_once_a_copy_exists(): void {
+		$staged_copy = $this->stage();
+
+		wp_set_current_user( $this->publisher_id );
+
+		$this->doing_ajax();
+		$this->seed_inline_save();
+
+		$message = $this->run_inline_save();
+
+		$this->assertNotNull( $message, 'A refused write should be refused whoever makes it.' );
+		$this->assertStringContainsString( 'This change was not saved.', $message );
+		$this->assertStringContainsString( 'staged changes waiting to be published', $message );
+
+		$this->assertSame( 'Meridian Active, Summer collection', $this->stored( $this->live_id, 'post_title' ) );
+		$this->assertSame( 'Meridian Active, Summer collection', $this->stored( $staged_copy->ID, 'post_title' ) );
+
+		$this->assertCount( 1, $this->captured );
+		$this->assertSame( 'staged_edits_write_blocked', $this->captured[0]['event'] );
+		$this->assertSame( $staged_copy->ID, $this->captured[0]['staged_copy_id'] );
+		$this->assertSame( 'quickedit', $this->captured[0]['channel'] );
+		$this->assertSame( $this->publisher_id, $this->captured[0]['user_id'] );
+	}
+
+	/**
+	 * Quick Edit sending `_status=future` for a date already past is refused too.
+	 *
+	 * Core's form sends that when the browser's clock is ahead of the site's:
+	 * it reads the post's own date as being in the future. Core then stores
+	 * `publish`, so the request was an ordinary title change all along.
+	 */
+	public function test_a_quick_edit_sent_as_future_is_refused_once_a_copy_exists(): void {
+		$staged_copy = $this->stage();
+
+		wp_set_current_user( $this->publisher_id );
+
+		$this->doing_ajax();
+		$this->seed_inline_save( array( '_status' => 'future' ) );
+
+		$message = $this->run_inline_save();
+
+		$this->assertNotNull( $message, 'A title change is refused whatever status the form sent with it.' );
+		$this->assertStringContainsString( 'staged changes waiting to be published', $message );
+		$this->assertSame( 'Meridian Active, Summer collection', $this->stored( $this->live_id, 'post_title' ) );
+		$this->assertSame( 'staged_edits_write_blocked', $this->captured[0]['event'] );
+		$this->assertSame( $staged_copy->ID, $this->captured[0]['staged_copy_id'] );
+	}
+
+	/**
+	 * The same request from a staging user with no copy yet is refused, not published.
+	 */
+	public function test_a_staging_users_quick_edit_sent_as_future_is_refused(): void {
+		wp_set_current_user( $this->editor_id );
+
+		$this->doing_ajax();
+		$this->seed_inline_save( array( '_status' => 'future' ) );
+
+		$this->assertNotNull( $this->run_inline_save() );
+		$this->assertSame( 'staged_edits_stage_refused', $this->captured[0]['event'] );
+	}
+
+	/**
+	 * With the kill switch thrown, a Quick Edit on a post with a copy still says why.
+	 *
+	 * The guard refuses the write underneath either way. Without the handler the
+	 * row would redraw with the old title and no explanation.
+	 */
+	public function test_the_kill_switch_does_not_silence_the_refusal(): void {
+		$this->stage();
+
+		wp_set_current_user( $this->publisher_id );
+		add_filter( 'staged_edits_is_enabled', '__return_false' );
+
+		$this->doing_ajax();
+		$this->seed_inline_save();
+
+		$message = $this->run_inline_save();
+
+		$this->assertNotNull( $message );
+		$this->assertStringContainsString( 'staged changes waiting to be published', $message );
+	}
+
+	/**
+	 * A forged `post_ID` for a post the user cannot edit returns silently.
+	 *
+	 * A refusal is an answer. Refusing here would tell any logged-in user whether
+	 * some other post has staged changes, and would let them fill an audit trail
+	 * with events for posts they cannot touch.
+	 */
+	public function test_a_forged_post_id_learns_nothing(): void {
+		$this->stage();
+
+		$author_id = self::factory()->user->create( array( 'role' => 'author' ) );
+
+		wp_set_current_user( $author_id );
+
+		$this->doing_ajax();
+		$this->seed_inline_save();
+
+		$this->assertNull( $this->run_inline_save() );
+		$this->assertSame( array(), $this->captured );
+	}
+
+	/**
+	 * A request whose nonce does not verify returns silently too.
+	 */
+	public function test_an_unverified_request_learns_nothing(): void {
+		wp_set_current_user( $this->editor_id );
+
+		$this->doing_ajax();
+		$this->seed_inline_save( array( '_inline_edit' => 'not-the-nonce' ) );
+
+		$this->assertNull( $this->run_inline_save() );
+		$this->assertSame( array(), $this->captured );
+	}
+
+	/**
+	 * A Quick Edit that changes no staged field passes through.
+	 *
+	 * Categories, comment status, and the slug are core's business. A refusal here
+	 * would break Quick Edit for everything it is mostly used for.
+	 */
+	public function test_a_quick_edit_of_only_non_staged_fields_passes_through(): void {
+		wp_set_current_user( $this->editor_id );
+
+		$category_id = self::factory()->category->create( array( 'name' => 'Collections' ) );
+
+		$this->doing_ajax();
+		$this->seed_inline_save(
+			array(
+				'post_title'    => 'Meridian Active, Summer collection',
+				'post_category' => array( (string) $category_id ),
+			)
+		);
+
+		$this->assertNull( $this->run_inline_save() );
+		$this->assertSame( array(), $this->captured );
+	}
+
+	/**
+	 * Without the priority-0 handler the guard refuses instead of publishing.
+	 *
+	 * The fail-closed backstop. If another plugin dies on this hook
+	 * first, or the registration order slips, the write reaches `wp_insert_post()`
+	 * on the `quickedit` channel -- where it must refuse rather than fall through
+	 * to the programmatic carve-out.
+	 */
+	public function test_the_guard_refuses_a_quick_edit_the_handler_missed(): void {
+		remove_action( 'wp_ajax_inline-save', array( Admin_Surfaces::class, 'intercept_quick_edit' ), 0 );
+
+		wp_set_current_user( $this->editor_id );
+
+		$this->doing_ajax();
+		$this->seed_inline_save();
+
+		$refused = null;
+
+		try {
+			wp_update_post( wp_slash( array( 'ID' => $this->live_id, 'post_title' => 'Meridian Active, Autumn collection' ) ) );
+		} catch ( QuickEditDied $died ) {
+			$refused = $died->getMessage();
+		}
+
+		$this->assertNotNull( $refused, 'The guard should refuse a Quick Edit that reached it.' );
+		$this->assertStringContainsString( 'This change was not saved.', $refused );
+
+		$this->assertSame( 'Meridian Active, Summer collection', $this->stored( $this->live_id, 'post_title' ) );
+		$this->assertNull( Staged_Copy_Repository::find_for_live( $this->live_id ) );
+
+		$this->assertCount( 1, $this->captured );
+		$this->assertSame( 'staged_edits_stage_refused', $this->captured[0]['event'] );
+		$this->assertSame( 'quickedit', $this->captured[0]['channel'] );
+	}
+
+	/**
+	 * Bulk edit needs no handler, because it carries no staged field.
+	 */
+	public function test_bulk_edit_is_untouched(): void {
+		require_once ABSPATH . 'wp-admin/includes/post.php';
+
+		wp_set_current_user( $this->editor_id );
+
+		$updated = bulk_edit_posts(
+			array(
+				'post'           => array( $this->live_id ),
+				'post_type'      => 'post',
+				'_status'        => '-1',
+				'comment_status' => 'closed',
+				'ping_status'    => '-1',
+				'post_author'    => '-1',
+				'post_parent'    => '',
+				'sticky'         => '-1',
+			)
+		);
+
+		$this->assertContains( $this->live_id, (array) ( $updated['updated'] ?? array() ) );
+
+		$this->assertSame( 'Meridian Active, Summer collection', $this->stored( $this->live_id, 'post_title' ) );
+		$this->assertSame( 'closed', $this->stored( $this->live_id, 'comment_status' ) );
+		$this->assertNull( Staged_Copy_Repository::find_for_live( $this->live_id ) );
+		$this->assertSame( array(), $this->captured );
+	}
+}
