@@ -106,8 +106,24 @@ final class Merge_Route {
 
 		$staged_copy_id = (int) $request['id'];
 		$staged_copy    = get_post( $staged_copy_id );
+		$is_staged      = $staged_copy instanceof WP_Post && Status::is_staged( $staged_copy );
 
-		if ( ! $staged_copy instanceof WP_Post || ! Status::is_staged( $staged_copy ) ) {
+		if ( $is_staged && Capabilities::current_user_can_manage( $staged_copy_id ) ) {
+			return true;
+		}
+
+		/*
+		 * Only someone who may edit the post is told it is not a staged copy,
+		 * and only someone who edits posts at all is told there is no such
+		 * post. Everyone else gets one answer for every post they cannot
+		 * edit, so the route cannot be used to find out which posts have
+		 * staged changes.
+		 */
+		$may_be_told = $staged_copy instanceof WP_Post
+			? current_user_can( 'edit_post', $staged_copy_id )
+			: current_user_can( 'edit_posts' );
+
+		if ( ! $is_staged && $may_be_told ) {
 			return new WP_Error(
 				'staged_edits_not_staged',
 				__( 'There is nothing staged to publish.', 'staged-edits' ),
@@ -115,15 +131,11 @@ final class Merge_Route {
 			);
 		}
 
-		if ( ! Capabilities::current_user_can_manage( $staged_copy_id ) ) {
-			return new WP_Error(
-				'staged_edits_forbidden',
-				__( 'You are not allowed to publish these changes.', 'staged-edits' ),
-				array( 'status' => 403 )
-			);
-		}
-
-		return true;
+		return new WP_Error(
+			'staged_edits_forbidden',
+			__( 'You are not allowed to publish these changes.', 'staged-edits' ),
+			array( 'status' => rest_authorization_required_code() )
+		);
 	}
 
 	/**
