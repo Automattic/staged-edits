@@ -16,7 +16,7 @@ These are the words the interface and the code use, one per thing.
 | **publishing** | Applying the staged copy's content to the published post, then deleting the copy. | Everywhere. Never "merging" in an editor-facing string. |
 | **drift** | The published post changed after the copy was staged, so publishing would overwrite someone else's edit. | Code and docs only. Editors are told what happened, not the word. |
 | **stage changes** | The deliberate act: starting a staged copy when your save would otherwise publish. | The editor's Summary panel and the posts list row action, as a verb. |
-| **publish directly** | Writing to a published post without staging the change. The capability deciding it is granted to no role. | `staged_edits_publish_directly_posts` on a role, `staged_edits_publish_directly` resolved per post, `staged_edits_can_publish_directly` to filter it. |
+| **publish directly** | Writing to a published post without staging the change. The capability deciding it is granted to no role by default, and on multisite a network super admin does not hold it until it is granted. | `staged_edits_publish_directly_posts` on a role, `staged_edits_publish_directly` resolved per post, `staged_edits_can_publish_directly` to filter it. |
 
 ## How it works
 

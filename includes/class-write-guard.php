@@ -1295,9 +1295,12 @@ final class Write_Guard {
 	 *
 	 * Best-effort by design, and worth saying so plainly: core exposes no request
 	 * origin at this seam, so every arm below is an inference from a constant, a
-	 * request header, or an admin page name. It labels an event for a site's own
-	 * audit trail and decides nothing about containment, which is why an inference
-	 * is good enough here and would not be anywhere else.
+	 * request header, or an admin page name. It mostly labels an event for a
+	 * site's own audit trail. It never decides whether a post with a staged copy
+	 * is locked. The one thing it does decide is a first save by a logged-in
+	 * user without the direct-publish capability: Quick Edit is refused, and a
+	 * token, XML-RPC or WP-CLI write publishes through the programmatic
+	 * first-save seam while that is open. Every other channel stages.
 	 *
 	 * `rest-token` covers application passwords, OAuth, and anything else without
 	 * a `wp_rest` nonce; those are not reliably distinguishable from each other at

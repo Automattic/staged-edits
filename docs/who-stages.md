@@ -27,7 +27,7 @@ Some things follow that are easy to miss:
 
 The question is answered per post: does this user hold `staged_edits_publish_directly_posts`?
 
-**No role holds it.** The plugin ships the capability granted to nobody, so on a fresh install every save to a published post stages, whoever makes it. An administrator gets the same staged copy a contributor does. Granting it is how a site names its exceptions:
+**No role holds it by default.** The plugin ships the capability granted to nobody, so on a fresh install every save to a published post stages, whoever makes it. An administrator gets the same staged copy a contributor does. Granting the capability is how a site names its exceptions:
 
 ```php
 get_role( 'editor' )->add_cap( 'staged_edits_publish_directly_posts' );
@@ -43,7 +43,7 @@ It is the plugin's own capability rather than the post type's `publish_posts`, w
 - **Everyone else stages**, in the block editor and the classic editor alike. Their save writes to a private staged copy instead of the published post, they land on that copy and are told why, and every later save continues it. This needs no setup and no interface: in the block editor their primary button says **Stage changes** and does exactly that, and in the classic editor the save arrives on the staged copy with a notice saying where it went. Once a copy already exists, the button reads **Save** instead, for everyone: the title, content, and excerpt are refused whoever tries to save them, so "Stage changes" would promise the one thing that click cannot do, and saving is disabled outright while any of those three is dirty. The title cannot be typed into on that screen, and the excerpt field is not shown there at all. Everything else on that screen -- the slug, publish date, author, categories, tags, and featured image -- cannot be staged, so it still saves from there, straight to the published post, exactly as the warning notice on that screen says. If a save changes one of them alongside a word that should stage, the refusal names it and offers **Undo those changes**, which puts the field back to its saved value so the save can go through without anyone having to remember what it was.
 - **Quick Edit refuses.** Its row is rebuilt from the published post, so a staged Quick Edit would redisplay the old title with no path to the copy: an edit that looks like it vanished. Instead nothing is written on either side, and the row shows a message pointing to the editor. The refusal is keyed on whether the save would stage, not on the capability, so a user holding it is refused too when the post already has a staged copy.
 - **A write with nobody logged in** publishes, as core does. Cron, an importer, or code running as user 0 has no capability to read and no person waiting on a staged copy. Once the post has a copy, the first rule governs these writes like every other.
-- **A programmatic write by a user without the capability** publishes, and says so. That is the seam below, and with no role holding the capability it is the path every programmatic write now takes.
+- **A programmatic write by a user without the capability** publishes, and says so. That is the seam below, and with no role holding the capability by default it is the path most programmatic writes take.
 - **Anything else stages**, including a transport the plugin could not identify. A front-end editor, a custom admin screen, or a plain `wp_update_post()` by a logged-in user stages rather than publishes, because a default that published would be the hole this rule exists to close.
 
 A site that wants staging even for the users it granted, belt and braces, filters the bypass off:
@@ -54,7 +54,7 @@ add_filter( 'staged_edits_can_publish_directly', '__return_false' );
 
 ## The programmatic first-save seam
 
-A first write to a post that has no staged copy, made by a user without the direct-publish capability, arriving over REST with a token (application password, OAuth), XML-RPC, or WP-CLI, publishes as core does. Since no role holds that capability, this covers every programmatic write, an administrator's included.
+A first write to a post that has no staged copy, made by a user without the direct-publish capability, arriving over REST with a token (application password, OAuth), XML-RPC, or WP-CLI, publishes as core does. Since no role holds that capability by default, this covers most programmatic writes, an administrator's included.
 
 It is open by default deliberately. Closing it by default would divert the writes of every sync plugin, headless publisher, and scheduled script already running as a low-capability user into staged copies nobody asked for and nobody is watching.
 

@@ -44,7 +44,8 @@ final class Capabilities {
 	/**
 	 * The primitive capability for the `post` type, and the prefix for the rest.
 	 *
-	 * Held by no role. A site that wants someone to write to published posts
+	 * Held by no role by default, and not by a network super admin either until
+	 * it is granted. A site that wants someone to write to published posts
 	 * without staging grants it deliberately, to the role or the user it means:
 	 *
 	 *     get_role( 'editor' )->add_cap( Capabilities::PUBLISH_DIRECTLY_POSTS );
@@ -195,9 +196,10 @@ final class Capabilities {
 	 * Maps the direct-publish capability onto the plugin's own primitive.
 	 *
 	 * Whoever holds `staged_edits_publish_directly_posts` may write to a published post
-	 * without staging. That is the whole rule, and no role holds it: on a site
-	 * that installs this plugin, a save to a published post stages until someone
-	 * says otherwise in so many words.
+	 * without staging. That is the whole rule, and no role holds it by default:
+	 * on a site that installs this plugin, a save to a published post stages
+	 * until someone says otherwise in so many words. A network super admin is
+	 * no exception, and stages until the capability is granted.
 	 *
 	 * The filter answers in three states rather than two, because a site needs to
 	 * be able to say yes as well as no. There is one seat of authority for "may
@@ -225,7 +227,7 @@ final class Capabilities {
 		 * Three answers, not two:
 		 *
 		 * - `null`, the default, falls through to the `staged_edits_publish_directly_posts`
-		 *   capability, which no role holds. Whoever has been granted it publishes
+		 *   capability, which no role holds by default. Whoever holds it publishes
 		 *   without staging; everyone else stages. That includes a multisite
 		 *   super admin, who must be granted it like anyone else: being a super
 		 *   admin does not count as holding it.
