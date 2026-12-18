@@ -368,6 +368,91 @@ class ReviewLinkTest extends TestCase {
 	}
 
 	/**
+	 * Finding the ends of a change reads the ends, not every save between them.
+	 *
+	 * A copy gains a revision with every save, so reading them all to keep two
+	 * IDs costs more the longer the copy lives.
+	 */
+	public function test_the_ends_are_found_without_loading_every_revision(): void {
+		for ( $pass = 1; $pass <= 30; $pass++ ) {
+			wp_update_post(
+				array(
+					'ID'           => $this->staged_copy_id,
+					'post_content' => 'Staged pass ' . $pass . '.',
+				)
+			);
+		}
+
+		$all = $this->revisions_of( $this->staged_copy_id );
+
+		$this->assertGreaterThan( 30, count( $all ) );
+
+		$queries = array();
+		$spy     = static function ( $sql ) use ( &$queries ) {
+			if ( str_contains( $sql, "post_type = 'revision'" ) ) {
+				$queries[] = $sql;
+			}
+
+			return $sql;
+		};
+
+		// Reading every revision above left them all cached, which would answer
+		// the question being asked here before it reached the database.
+		wp_cache_flush();
+
+		Review_Link::forget_spans();
+		add_filter( 'query', $spy );
+		$baseline = Review_Link::baseline_revision_id( $this->staged_copy_id );
+		remove_filter( 'query', $spy );
+
+		$this->assertSame( $all[0], $baseline );
+		$this->assertNotEmpty( $queries, 'The spy saw no revision query, so it proves nothing.' );
+
+		foreach ( $queries as $sql ) {
+			$this->assertMatchesRegularExpression( '/LIMIT \d+, 10\b/', $sql, 'Every revision was loaded to find two of them.' );
+		}
+	}
+
+	/**
+	 * One request asks for the same ends several times, and reads them once.
+	 */
+	public function test_the_ends_are_read_once_per_request(): void {
+		global $wpdb;
+
+		Review_Link::forget_spans();
+
+		$first = Review_Link::baseline_revision_id( $this->staged_copy_id );
+
+		// With core's own caches emptied, anything read again shows as a query.
+		wp_cache_flush();
+
+		$before = $wpdb->num_queries;
+		$second = Review_Link::baseline_revision_id( $this->staged_copy_id );
+
+		$this->assertSame( $first, $second );
+		$this->assertSame( $before, $wpdb->num_queries );
+	}
+
+	/**
+	 * A save made later in the same request moves the newer end with it.
+	 */
+	public function test_a_save_in_the_same_request_is_not_hidden_by_what_was_read_before(): void {
+		$before = $this->rest_revisions_of( $this->staged_copy_id );
+
+		wp_update_post(
+			array(
+				'ID'           => $this->staged_copy_id,
+				'post_content' => 'One more pass.',
+			)
+		);
+
+		$after = $this->rest_revisions_of( $this->staged_copy_id );
+
+		$this->assertCount( 2, $after );
+		$this->assertNotSame( end( $before ), end( $after ) );
+	}
+
+	/**
 	 * A staged copy of its own, with a baseline seeded, ready for a change.
 	 *
 	 * @return int Staged copy post ID.

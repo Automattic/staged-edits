@@ -11,6 +11,7 @@ namespace StagedEdits\Tests\Fixtures;
 
 use PHPUnit\Runner\BeforeTestHook;
 use StagedEdits\Post_List;
+use StagedEdits\Review_Link;
 use StagedEdits\Staged_Copy_Repository;
 
 /**
@@ -40,6 +41,10 @@ final class RequestState implements BeforeTestHook {
 
 		if ( class_exists( Post_List::class ) && method_exists( Post_List::class, 'forget_pairs' ) ) {
 			Post_List::forget_pairs();
+		}
+
+		if ( class_exists( Review_Link::class ) ) {
+			Review_Link::forget_spans();
 		}
 	}
 }
