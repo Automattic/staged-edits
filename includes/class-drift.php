@@ -114,7 +114,7 @@ final class Drift {
 
 		// The strongest evidence first: recorded content that no longer
 		// matches is drift whatever the timestamps say, or fail to say.
-		if ( '' !== $fingerprint && $fingerprint !== self::fingerprint( $live ) ) {
+		if ( '' !== $fingerprint && self::fingerprint( $live ) !== $fingerprint ) {
 			return 'content';
 		}
 
@@ -195,7 +195,7 @@ final class Drift {
 		 * up: a token captured before a content change that preserved the
 		 * timestamp names a state that no longer exists once that change lands.
 		 */
-		if ( null !== $confirmed && $confirmed === self::state( $live ) ) {
+		if ( null !== $confirmed && self::state( $live ) === $confirmed ) {
 			return true;
 		}
 

@@ -588,11 +588,11 @@ final class Scheduled_Publish {
 	/**
 	 * Marks a schedule as refused, unschedules it, and announces it.
 	 *
-	 * @param int             $copy_id Staged copy post ID.
-	 * @param int             $live_id Published post ID, or 0 when it cannot
-	 *                                 be resolved.
-	 * @param string          $reason  Why it was refused.
-	 * @param WP_Error|null   $error   The merge's own refusal, when there was one.
+	 * @param int                  $copy_id Staged copy post ID.
+	 * @param int                  $live_id Published post ID, or 0 when it cannot
+	 *                                      be resolved.
+	 * @param string               $reason  Why it was refused.
+	 * @param WP_Error|null        $error   The merge's own refusal, when there was one.
 	 * @param array<string, mixed> $sched The schedule being refused.
 	 * @return array{outcome: string, reason: string, result: WP_Error|null}
 	 */

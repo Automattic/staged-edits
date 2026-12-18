@@ -188,8 +188,7 @@ final class Editor_Assets {
 			 * where this copy is open. The URL is nonced and leads to the same
 			 * confirmation screen the row action used, so nothing about how a
 			 * discard is authorized changes with where it starts.
-			 */
-			/*
+			 *
 			 * Decoded on the way out. `wp_nonce_url()` HTML-escapes its
 			 * separators for use in markup, but this URL is handed to React,
 			 * which sets `href` as a DOM property and never decodes entities. A

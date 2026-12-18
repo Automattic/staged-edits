@@ -403,12 +403,12 @@ final class Events {
 	 * fires, so a site seeing this and doing nothing gets a copy that waits
 	 * for a human, not a schedule that fires again on the next tick.
 	 *
-	 * @param int            $staged_copy_id Staged copy post ID, kept.
-	 * @param int            $live_id        Published post ID, or 0 when it cannot be resolved.
-	 * @param string         $reason         Why it was refused: `not_staged`, `disabled`,
-	 *                                       `no_live_post`, `not_published`, `stranded`, `actor`,
-	 *                                       or the merge's own `WP_Error` code (most often `staged_edits_drift`).
-	 * @param WP_Error|null  $error          The merge's own refusal, when the reason came from one.
+	 * @param int           $staged_copy_id Staged copy post ID, kept.
+	 * @param int           $live_id        Published post ID, or 0 when it cannot be resolved.
+	 * @param string        $reason         Why it was refused: `not_staged`, `disabled`,
+	 *                                      `no_live_post`, `not_published`, `stranded`, `actor`,
+	 *                                      or the merge's own `WP_Error` code (most often `staged_edits_drift`).
+	 * @param WP_Error|null $error          The merge's own refusal, when the reason came from one.
 	 * @return void
 	 */
 	public static function scheduled_publish_refused( int $staged_copy_id, int $live_id, string $reason, ?WP_Error $error ): void {
@@ -549,19 +549,4 @@ final class Events {
 	public static function is_staged( $post ): bool {
 		return Status::is_staged( $post );
 	}
-}
-
-/**
- * Whether a post is a staged copy.
- *
- * The documented public predicate, as a plain function so a one-line
- * `function_exists()` guard works without knowing the class layout.
- *
- * @since 0.1.0
- *
- * @param int|WP_Post|null $post Post to test.
- * @return bool True when the post is a staged copy.
- */
-function is_staged( $post ): bool {
-	return Events::is_staged( $post );
 }

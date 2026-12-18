@@ -490,7 +490,8 @@ final class Post_List {
 			 * meta. The set is already in hand and bounded, so it is ordered
 			 * here and the query is told to keep that order.
 			 */
-			$live_ids = self::by_scheduled_time( $pairs, 'desc' === strtolower( (string) $query->get( 'order' ) ) );
+			$descending = 'desc' === strtolower( (string) $query->get( 'order' ) );
+			$live_ids   = self::by_scheduled_time( $pairs, $descending );
 
 			$query->set( 'orderby', 'post__in' );
 		}

@@ -235,7 +235,7 @@ final class Staged_Copy_Repository {
 			return false;
 		}
 
-		return $live_id === (int) get_post_meta( $staged_copy_id, self::LIVE_META, true );
+		return (int) get_post_meta( $staged_copy_id, self::LIVE_META, true ) === $live_id;
 	}
 
 	/**

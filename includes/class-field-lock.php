@@ -359,7 +359,7 @@ final class Field_Lock {
 				return (string) $value !== $staged_copy->ping_status;
 
 			case 'featured_media':
-				return (int) $value !== (int) get_post_thumbnail_id( $staged_copy->ID );
+				return (int) get_post_thumbnail_id( $staged_copy->ID ) !== (int) $value;
 
 			default:
 				// Everything else is locked outright; presence is an attempt.

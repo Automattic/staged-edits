@@ -29,11 +29,12 @@ const PLUGIN_FILE = __FILE__;
 require_once __DIR__ . '/includes/autoload.php';
 
 /*
- * Loaded eagerly rather than through the autoloader. It declares the public
- * `is_staged()` predicate, and an integration guarding with `function_exists()`
- * must get a truthful answer whether or not anything has touched the class yet.
+ * Loaded eagerly, because the autoloader only loads classes. It declares the
+ * public `is_staged()` predicate, and an integration guarding with
+ * `function_exists()` must get a truthful answer whether or not anything has
+ * touched a class yet.
  */
-require_once __DIR__ . '/includes/class-events.php';
+require_once __DIR__ . '/includes/functions.php';
 
 /**
  * Whether staging is enabled for this request.
