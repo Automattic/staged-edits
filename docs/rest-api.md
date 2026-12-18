@@ -103,8 +103,8 @@ POST /staged-edits/v1/merge/{id}     { confirm? }
 | Error | Status | When |
 | --- | --- | --- |
 | `staged_edits_disabled` | 403 | Staging is switched off. |
-| `staged_edits_not_staged` | 404 | The ID is not a staged copy. |
-| `staged_edits_forbidden` | 403 | The user cannot publish the copy. |
+| `staged_edits_not_staged` | 404 | The ID is not a staged copy. Only a user who can edit that post is told so. |
+| `staged_edits_forbidden` | 403, or 401 when not logged in | The user cannot publish the copy, or cannot edit the post the ID names. |
 | `staged_edits_no_live_post` | 409 | The post the copy stages is gone. |
 | `staged_edits_not_published` | 409 | The post the copy stages is no longer published. |
 | `staged_edits_merge_in_progress` | 409 | The change is already being published, or an interrupted publish has not been repaired. |
@@ -129,8 +129,8 @@ DELETE /staged-edits/v1/schedule/{id}
 | Error | Status | When |
 | --- | --- | --- |
 | `staged_edits_disabled` | 403 | Staging is switched off. |
-| `staged_edits_not_staged` | 404 | The ID is not a staged copy. |
-| `staged_edits_forbidden` | 403 | The user cannot publish the copy. |
+| `staged_edits_not_staged` | 404 | The ID is not a staged copy. Only a user who can edit that post is told so. |
+| `staged_edits_forbidden` | 403, or 401 when not logged in | The user cannot publish the copy, or cannot edit the post the ID names. |
 | `staged_edits_no_live_post`, `staged_edits_not_published`, `staged_edits_stranded` | 409 | The copy has no published post to publish to. |
 | `staged_edits_merge_in_progress` | 409 | The change is being published. |
 | `staged_edits_bad_time` | 400 | `at` is not a date and time the route can read. |

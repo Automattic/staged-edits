@@ -130,6 +130,38 @@ class MergeRouteTest extends TestCase {
 	}
 
 	/**
+	 * Someone who cannot edit a post gets the same answer whether or not the
+	 * ID is a staged copy, so the route does not say which posts have one.
+	 *
+	 * @dataProvider provide_outsiders
+	 *
+	 * @param string $role Role of the caller, or an empty string for nobody.
+	 */
+	public function test_an_outsider_cannot_tell_a_staged_copy_from_any_other_post( string $role ): void {
+		wp_set_current_user( '' === $role ? 0 : self::factory()->user->create( array( 'role' => $role ) ) );
+
+		$for_copy  = $this->request( $this->staged_copy_id )->as_error();
+		$for_plain = $this->request( $this->live_id )->as_error();
+
+		$this->assertSame( 'staged_edits_forbidden', $for_copy->get_error_code() );
+		$this->assertSame( $for_copy->get_error_code(), $for_plain->get_error_code() );
+		$this->assertSame( $for_copy->get_error_data(), $for_plain->get_error_data() );
+		$this->assertSame( $for_copy->get_error_message(), $for_plain->get_error_message() );
+	}
+
+	/**
+	 * Callers with no claim on the post.
+	 *
+	 * @return array<string, array<int, string>>
+	 */
+	public function provide_outsiders(): array {
+		return array(
+			'nobody'     => array( '' ),
+			'subscriber' => array( 'subscriber' ),
+		);
+	}
+
+	/**
 	 * Pointing the route at an ordinary post does nothing to it.
 	 */
 	public function test_the_route_refuses_a_post_that_is_not_a_staged_copy(): void {

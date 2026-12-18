@@ -1344,24 +1344,13 @@ final class Write_Guard {
 	/**
 	 * Whether a REST write is the editor's cookie save or a token client's.
 	 *
-	 * A valid `wp_rest` nonce is the only signal core offers, and it is the same
-	 * one `Fork` reads. Token clients do not send it.
+	 * `Rest_Auth` answers, and it is the same answer `Fork` reads.
 	 *
 	 * @param WP_REST_Request $request The in-flight request.
 	 * @return string Either rest-cookie or rest-token.
 	 */
 	private static function rest_channel( WP_REST_Request $request ): string {
-		if ( ! is_user_logged_in() ) {
-			return 'rest-token';
-		}
-
-		$nonce = $request->get_header( 'X-WP-Nonce' );
-
-		if ( ! is_string( $nonce ) || '' === $nonce ) {
-			return 'rest-token';
-		}
-
-		return false !== wp_verify_nonce( $nonce, 'wp_rest' ) ? 'rest-cookie' : 'rest-token';
+		return Rest_Auth::is_cookie_session( $request ) ? 'rest-cookie' : 'rest-token';
 	}
 
 	/**

@@ -438,26 +438,16 @@ final class Fork {
 	/**
 	 * Whether the request is a cookie-authenticated editor save.
 	 *
-	 * A valid `wp_rest` nonce is the signal. Core exposes no block-editor marker
-	 * at this seam -- the editor is only a REST client -- and application
-	 * password, OAuth, and token clients do not send this nonce, so they pass
-	 * through and publish as core would.
+	 * Core exposes no block-editor marker at this seam -- the editor is only a
+	 * REST client -- so what is asked is whether the request is a browser
+	 * session's. Application password, OAuth, and token clients are not, so
+	 * they pass through and publish as core would. `Rest_Auth` answers.
 	 *
 	 * @param WP_REST_Request $request The request.
 	 * @return bool True when the request is cookie-authenticated.
 	 */
 	private static function is_cookie_authenticated( $request ): bool {
-		if ( ! $request instanceof WP_REST_Request || ! is_user_logged_in() ) {
-			return false;
-		}
-
-		$nonce = $request->get_header( 'X-WP-Nonce' );
-
-		if ( ! is_string( $nonce ) || '' === $nonce ) {
-			return false;
-		}
-
-		return false !== wp_verify_nonce( $nonce, 'wp_rest' );
+		return Rest_Auth::is_cookie_session( $request );
 	}
 
 	/**
