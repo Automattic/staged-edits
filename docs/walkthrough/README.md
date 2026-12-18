@@ -15,8 +15,16 @@ renders, HyperFrames' cache, and the generated `index.html`, `timing.js` and sce
 
 ## Rebuild from scratch
 
-Needs this repo's wp-env on 8890/8891 (`WP_ENV_PORT=8890 WP_ENV_TESTS_PORT=8891 npx wp-env start`),
-node, ffmpeg, whisper-cli with a medium model (`WHISPER_MODEL=/path/to/ggml-medium.bin`), and
+Needs this repo's wp-env on 8890/8891, with its second site switched on. The repository's
+`.wp-env.json` starts one site, and Act 1 is filmed on a second, stock WordPress, so add this to
+a local `.wp-env.override.json` (which is not committed) before starting:
+
+```json
+{ "testsEnvironment": true }
+```
+
+Then `WP_ENV_PORT=8890 WP_ENV_TESTS_PORT=8891 npx wp-env start` brings up both, and
+`capture/setup.sh` stages them. Also needs node, ffmpeg, whisper-cli with a medium model (`WHISPER_MODEL=/path/to/ggml-medium.bin`), and
 `ELEVENLABS_API_KEY` in the environment for narration and sound. `scripts/narrate.sh` drives a
 demo-video skill's TTS engine (`DEMO_VIDEO_SKILL`); any engine that writes the same
 `durations.json` and per-line audio will do.
