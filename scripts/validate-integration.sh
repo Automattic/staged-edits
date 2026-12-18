@@ -2,11 +2,15 @@
 #
 # Runs the VIP Integration Center conformance checker against the last commit.
 #
-# It checks `git archive HEAD`, not the working tree, on purpose. The checker
+# It checks a clone of HEAD, not the working tree, on purpose. The checker
 # reads README.md by exact name, which a case-insensitive filesystem satisfies
 # with readme.md, and it reads every .md under docs/, which includes the
-# gitignored plans. Either one passes here and fails on CI. An export of what
+# gitignored plans. Either one passes here and fails on CI. A copy of what
 # is committed is what CI sees, so it is the only honest answer.
+#
+# It is a clone and not `git archive`, because an archive leaves out everything
+# .gitattributes marks export-ignore: docs/, composer.json and the workflows,
+# which are most of what the checker reads.
 #
 # Extra arguments go to the checker, for example `--format json`.
 #
@@ -25,6 +29,6 @@ if [ -n "$(git -C "$root" status --porcelain)" ]; then
 	echo "Note: uncommitted changes are not checked. Commit them first." >&2
 fi
 
-git -C "$root" archive HEAD | tar -x -C "$dir"
+git clone --quiet --depth 1 "file://$root" "$dir"
 
 npx --yes "@automattic/vip-integration@${VERSION}" validate "$dir" "$@"
