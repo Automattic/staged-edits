@@ -273,6 +273,8 @@ final class Capabilities {
 		 * that relied on editors and authors publishing without staging grants
 		 * `staged_edits_publish_directly_posts` to say so.
 		 *
+		 * @since 0.2.0
+		 *
 		 * @param bool|null $decision Whether the bypass is granted. Null falls through
 		 *                            to `staged_edits_publish_directly_posts`.
 		 * @param int       $post_id  The published post being written to.

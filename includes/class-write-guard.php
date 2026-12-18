@@ -825,14 +825,14 @@ final class Write_Guard {
 
 			case self::BLOCK_STAGED_STATUS:
 				return sprintf(
-					/* translators: %d: staged copy ID. */
+					/* translators: %1$d: staged copy ID. */
 					__( 'Staged Edits refused this write. Post %1$d is a staged copy and cannot be given another status. Publish it with wp staged-edits publish %1$d --user=<user>, or trash it to discard it. The error below is WordPress\'s own and names the wrong problem.', 'staged-edits' ),
 					$copy_id
 				);
 
 			case self::BLOCK_MERGING:
 				return sprintf(
-					/* translators: %d: published post ID. */
+					/* translators: %1$d: published post ID. */
 					__( 'Staged Edits refused this write. Staged changes to post %1$d are being published. Try again once that finishes, or run wp staged-edits repair %1$d if it was interrupted. The error below is WordPress\'s own and names the wrong problem.', 'staged-edits' ),
 					$live_id
 				);

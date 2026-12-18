@@ -60,6 +60,8 @@ final class Review_Link {
 		/**
 		 * Filters which revision screen reviews a staged change.
 		 *
+		 * @since 0.2.0
+		 *
 		 * @param string $surface `'editor'` or `'classic'`.
 		 */
 		$surface = apply_filters( 'staged_edits_review_surface', $default );

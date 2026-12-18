@@ -406,7 +406,7 @@ final class Events {
 	 * @param int           $staged_copy_id Staged copy post ID, kept.
 	 * @param int           $live_id        Published post ID, or 0 when it cannot be resolved.
 	 * @param string        $reason         Why it was refused: `not_staged`, `disabled`,
-	 *                                      `no_live_post`, `not_published`, `stranded`, `actor`,
+	 *                                      `no_live_post`, `not_published`, `stranded`, `merge_stranded`, `actor`,
 	 *                                      or the merge's own `WP_Error` code (most often `staged_edits_drift`).
 	 * @param WP_Error|null $error          The merge's own refusal, when the reason came from one.
 	 * @return void
