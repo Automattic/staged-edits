@@ -55,6 +55,11 @@ updates:
           - "eslint*"
           - "prettier*"
           - "@types/*"
+    # The lint rules' TypeScript parser supports TypeScript below 6.1, and
+    # crashes on 7. Lift this when @typescript-eslint supports it.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     labels:
       - "dependencies"
     commit-message:
