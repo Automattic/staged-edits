@@ -1,0 +1,54 @@
+# Directories
+/.git/
+/.github/
+/.claude/
+/.idea/
+/.phpunit.cache/
+/artifacts/
+/node_modules/
+/playwright-report/
+/scripts/
+/src/
+/test-results/
+/tests/
+/vendor/
+
+# Development configuration
+/.distignore
+/.editorconfig
+/.gitattributes
+/.gitignore
+/.npmrc
+/.nvmrc
+/.phpcs.xml
+/.phpcs.xml.dist
+/.wp-env.json
+/.wp-env.override.json
+
+# Build tooling
+/playwright.config.js
+/webpack.config.js
+
+# Package management
+/composer.json
+/composer.lock
+/package.json
+/package-lock.json
+
+# Documentation (not needed in plugin distribution)
+/AGENTS.md
+/CHANGELOG.md
+/CONTRIBUTING.md
+/docs/
+
+# Test configuration
+/phpunit.xml
+/phpunit.xml.dist
+
+# VIP Integration Center handoff manifest. The platform reads it from the
+# repository, not from an installed copy.
+/vip-manifest.yaml
+
+# Caches and logs
+*.log
+.DS_Store

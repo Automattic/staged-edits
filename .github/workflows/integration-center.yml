@@ -1,0 +1,41 @@
+name: Integration Center Conformance
+
+on:
+  push:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+# Disable all permissions by default; grant minimal permissions per job
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The VIP Integration Center conformance checker, which gates whether the
+  # plugin can ship through the Integration Center. It is static: it reads the
+  # manifest, composer.json, the docs and these workflows, so it needs nothing
+  # installed and has no path filter, since almost any file can change its
+  # answer. `npm run validate:integration` reproduces it locally. Keep the
+  # version in step with scripts/validate-integration.sh.
+  validate:
+    name: Integration Conformance
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Run the conformance checker
+        run: npx --yes @automattic/vip-integration@0.2.0 validate

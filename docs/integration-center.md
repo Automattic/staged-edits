@@ -24,13 +24,13 @@ By default, everyone stages. No role is allowed to skip it until a site chooses 
 - **One staged copy per post.** Everyone who edits the post shares it, so two people cannot stage competing versions of the same post.
 - **Scheduled publishing is not to the second.** It runs on WordPress's scheduled-task system (WP-Cron), which makes no promise about the exact minute. A late run still publishes. See the [alpha tester page](alpha-testers.md) for what is and is not guaranteed.
 - **No separate dashboard of staged changes.** The posts list marks posts that have a staged copy (**Staged changes**, **Scheduled for** a time, **Schedule stopped**), and its **Staged changes** view lists them together with when each is scheduled to publish. There is no page of the plugin's own.
-- **Multisite super admins publish directly by default**, so they see ordinary WordPress until a site changes that. The [alpha tester page](alpha-testers.md#who-stages-by-default) explains how.
+- **Nobody publishes directly by default**, multisite super admins included. A site names its exceptions by granting a capability. The [alpha tester page](alpha-testers.md#who-stages-by-default) explains how.
 - **Quick Edit does not stage.** On a post that would stage the change, Quick Edit refuses and points you to the editor.
 - **No telemetry.** The plugin sends no usage data.
 
 ## Requirements
 
-- WordPress 6.8 or later. Tested on 6.9 and the latest release, and on 6.8 every week.
+- WordPress 6.9 or later. Tested on 6.9, 7.0, 7.2 and the development version.
 - PHP 8.2 or later. Tested on 8.2, 8.3, 8.4 and 8.5.
 - The block editor, for the full experience described above.
 

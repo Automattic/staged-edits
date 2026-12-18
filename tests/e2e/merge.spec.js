@@ -87,7 +87,7 @@ test.describe( 'Publishing a staged change', () => {
 			timeout: 20_000,
 		} );
 
-		// Said afterwards, where the merge landed, rather than asked for
+		// Said afterward, where the merge landed, rather than asked for
 		// beforehand as a dialog naming the same facts every time.
 		//
 		// Read first, and in one pass: a snackbar dismisses itself after ten

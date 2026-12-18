@@ -27,7 +27,7 @@ import { useSchedule } from './schedule-context';
  * @return {string} The format string, with one `%s`.
  */
 const stagedFormat = () =>
-	/* translators: %s: the words "the published post as it is now". */
+	/* translators: %s: the words "the published post as it is now", linked to that post on the front end. */
 	__(
 		'You are staging edits to a published post. Until you publish them, readers still see %s.',
 		'staged-edits'
@@ -168,13 +168,13 @@ export function statusSentence( ctx ) {
 	if ( ! ctx.stranded ) {
 		return ctx.justForked
 			? sprintf(
-					/* translators: %s: the words "the published post". */
+					/* translators: %s: the words "the published post", linked to that post on the front end. */
 					__(
 						'Your edit was staged instead of updating %s. It keeps serving what it serves now until you publish these changes.',
 						'staged-edits'
 					),
 					__( 'the published post', 'staged-edits' )
-			  )
+				)
 			: sprintf( stagedFormat(), publishedPhrase() );
 	}
 
@@ -187,11 +187,11 @@ export function statusSentence( ctx ) {
 						'staged-edits'
 					),
 					ctx.strandedTitle
-			  )
+				)
 			: __(
 					'The published post these changes were staged against was deleted. The changes are kept here, but there is nothing to publish them to.',
 					'staged-edits'
-			  );
+				);
 	}
 
 	return __(
@@ -206,7 +206,7 @@ export function statusSentence( ctx ) {
  * A block editor notice can only carry markup through `__unstableHTML`, which
  * core documents as unstable and reserves the right to remove. This uses it
  * anyway, for one link, and watches it: `verifyNoticeLink()` below discloses the
- * day it stops being honoured, because the failure would otherwise be a sentence
+ * day it stops being honored, because the failure would otherwise be a sentence
  * with visible tags in it.
  *
  * Everything interpolated is escaped, and nothing but this path ever asks for
@@ -370,7 +370,7 @@ export function StagedNotices() {
 									__( 'View Post', 'staged-edits' ),
 								ctx.liveView
 							),
-					  ]
+						]
 					: [],
 			}
 		);
@@ -412,11 +412,11 @@ export function StagedNotices() {
 				? __(
 						'The published post was updated after these edits were staged. Its title, content, and excerpt are unchanged.',
 						'staged-edits'
-				  )
+					)
 				: __(
 						'Someone changed the published post after these edits were staged. Publishing these changes will overwrite that change.',
 						'staged-edits'
-				  ),
+					),
 			{
 				id: 'staged-edits-drift',
 				isDismissible: false,

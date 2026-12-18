@@ -26,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * later receives a where-clause already bound to the live post.
  *
  * This is the backstop, not the block editor's protocol. The editor
- * recognises a save that will stage and sends it to `Stage_Route` deliberately,
+ * recognizes a save that will stage and sends it to `Stage_Route` deliberately,
  * which answers 200 with the staged copy's ID. This path stays underneath that
  * one because the editor's protocol is JavaScript, and JavaScript that failed to
  * load must not be the difference between staging and publishing. When it
@@ -103,7 +103,7 @@ final class Fork {
 	 * request's content into the existing copy and reporting 409 `staged_edits_staged`.
 	 * The request came from an editor looking at the published words, so that
 	 * write reverted every staged change it did not carry. The refusal has to land
-	 * before anything is written, not as a nicer message afterwards.
+	 * before anything is written, not as a nicer message afterward.
 	 *
 	 * Outside the cookie gate, because the refusal holds for every transport and this is
 	 * the only seam that can say so in words. `Write_Guard` refuses underneath on
@@ -274,7 +274,7 @@ final class Fork {
 	 * write succeeded, which arms the unsaved-changes guard and blocks the
 	 * navigation. An error is a shape the editor already understands.
 	 *
-	 * The editor no longer arrives here on the ordinary path: it recognises
+	 * The editor no longer arrives here on the ordinary path: it recognizes
 	 * a save that will stage and asks `Stage_Route` for it, which answers 200. So
 	 * a save that lands here is a save whose editor protocol did not run, and
 	 * `staged_edits_staged_via_backstop` says so.

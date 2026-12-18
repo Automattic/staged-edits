@@ -3,14 +3,14 @@
  *
  * Every rule here is scoped twice, and both halves are load-bearing:
  *
- * - `body.staged-edits-staged` is the server's answer to "is this a staged copy",
- *   printed by `Admin_Surfaces::body_class()` from the post's own status. A
- *   query argument would be a second answer to the same question, and the one a
- *   URL could be wrong about.
+ * - `body.staged-edits-staged` is the server's answer to "is this a staged
+ *   copy", printed by `Admin_Surfaces::body_class()` from the post's own
+ *   status. A query argument would be a second answer to the same question,
+ *   and the one a URL could be wrong about.
  * - `:has(.editor-revisions-header)` is revisions mode, which is the only mode
- *   these rules describe. Without it they would reach the staged copy's ordinary
- *   editor and take its Summary panel, which is where this plugin does most of
- *   its talking.
+ *   these rules describe. Without it they would reach the staged copy's
+ *   ordinary editor and take its Summary panel, which is where this plugin
+ *   does most of its talking.
  *
  * Nothing here is hidden from the published post, or from any post that is not
  * a staged copy. Core's revisions view is untouched everywhere else.

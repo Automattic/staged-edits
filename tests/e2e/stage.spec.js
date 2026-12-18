@@ -108,7 +108,7 @@ test.describe( 'A publisher and a published post', () => {
 		await expect( button ).toBeVisible();
 
 		// Outlined, like the discard control on a staged copy. As plain blue
-		// text in a labelled row it read "Staged changes: Stage changes", a
+		// text in a labeled row it read "Staged changes: Stage changes", a
 		// setting rather than something to press.
 		await expect( button ).toHaveClass( /is-secondary/ );
 		await expect(

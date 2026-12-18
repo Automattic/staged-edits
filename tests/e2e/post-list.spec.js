@@ -49,7 +49,7 @@ test.describe( 'The posts list', () => {
 		return page.locator( `#post-${ liveId }` );
 	}
 
-	test( 'a post with staged changes is labelled, and the staged copy is not listed', async ( {
+	test( 'a post with staged changes is labeled, and the staged copy is not listed', async ( {
 		page,
 	} ) => {
 		await page.goto( '/wp-admin/edit.php' );
@@ -194,7 +194,7 @@ test.describe( 'The posts list', () => {
 		await expect( page.getByText( PUBLISHED_TEXT ) ).toHaveCount( 0 );
 	} );
 
-	test( 'a post without staged changes is not labelled', async ( {
+	test( 'a post without staged changes is not labeled', async ( {
 		page,
 	} ) => {
 		const plainId = createPublishedPost(
@@ -277,7 +277,7 @@ test.describe( 'The posts list', () => {
 		expect( postExists( stagedCopyId ) ).toBe( false );
 		expect( stagedCopyIdFor( liveId ) ).toBe( 0 );
 
-		// The published post is untouched, and no longer labelled.
+		// The published post is untouched, and no longer labeled.
 		expect( getPostField( liveId, 'post_status' ) ).toBe( 'publish' );
 		expect( getPostField( liveId, 'post_content' ) ).toContain(
 			PUBLISHED_TEXT

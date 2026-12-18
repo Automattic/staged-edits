@@ -6,12 +6,12 @@
  * `relabel.js`, and the published post's read-only title in
  * `existing-staged-copy.js`. Both are selectors aimed at markup core owns,
  * and core keeps moving. When one stops matching, the surface it named falls
- * back to core's own behaviour while the underlying save or field lock still
+ * back to core's own behavior while the underlying save or field lock still
  * holds: correct, and no longer honest about what it is about to do.
  *
  * A console error would be invisible to the person looking at the screen, so
  * this says it where they are looking, and fires a hook so a site can count
- * it. Nothing here changes behaviour: the flow underneath is already covered
+ * it. Nothing here changes behavior: the flow underneath is already covered
  * server-side, and the disclosure is the whole point.
  */
 
@@ -103,8 +103,8 @@ function reportDegraded( id ) {
  * - `null`  -- there is nothing to judge yet (the editor has not mounted, the
  *              sidebar has never been opened). Never reported, only waited on.
  *
- * @param {string}   id    Which surface, as a stable identifier.
- * @param {Function} check Answers `true`, `false`, or `null`.
+ * @param {string}               id    Which surface, as a stable identifier.
+ * @param {() => (boolean|null)} check Answers `true`, `false`, or `null`.
  * @return {void}
  */
 export function verify( id, check ) {

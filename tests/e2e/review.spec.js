@@ -547,7 +547,7 @@ test.describe( 'The staged copy speaks through registered slots', () => {
 
 		// Inline, inside the sentence, which a block editor notice can only do
 		// through a core option core calls unstable. This is the assertion that
-		// fails on the day it stops being honoured, and the failure it catches
+		// fails on the day it stops being honored, and the failure it catches
 		// is a sentence with visible tags in it.
 		const published = notice.getByRole( 'link', {
 			name: 'the published post as it is now',

@@ -5,7 +5,7 @@
  * request is about the published post, and the control is about the editor.
  *
  * Both ways into staging come through here -- the Summary panel's button, and
- * the save the request middleware recognises and redirects -- so the
+ * the save the request middleware recognizes and redirects -- so the
  * autosave lock belongs here too rather than at either call site.
  */
 

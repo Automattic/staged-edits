@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * It began as the way someone who can publish asks for staging, and it is now
  * the block editor's primary save protocol for staging outright: the
- * editor recognises a save that is going to stage -- whoever is making it, and
+ * editor recognizes a save that is going to stage -- whoever is making it, and
  * whether or not the post already has a staged copy -- and sends it here rather
  * than to the post endpoint. `Fork`'s 409 stays underneath as the backstop for a
  * save whose JavaScript did not run.
@@ -59,7 +59,7 @@ final class Stage_Route {
 	 * Silently ignoring one would let an editor believe a slug or a term change
 	 * had been staged and discover on publish that it never was. Core versions
 	 * none of these, so neither the review screen nor the pre-publish snapshot
-	 * could honour them.
+	 * could honor them.
 	 */
 	private const REFUSED_FIELDS = array(
 		'status',

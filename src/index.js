@@ -4,11 +4,11 @@
  * `wp-scripts` discovers `src/index.js` as the build entry by convention, so
  * per-feature modules live under `src/editor/` and are wired up from here.
  *
- * The relabelling registers a translation filter, so it runs before anything
+ * The relabeling registers a translation filter, so it runs before anything
  * core renders rather than from inside a component.
  *
  * The stylesheet is imported here because `wp-scripts` collects styles from the
- * entry's module graph into one `build/style-index.css`.
+ * entry's module graph into one `build/index.css`.
  */
 
 import './editor/panel-rows.scss';

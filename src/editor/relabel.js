@@ -108,8 +108,8 @@ function relabelDocumentControls() {
  * into a category checkbox does not touch anything this observer watches, but
  * it does change what the next save carries.
  *
- * @param {Function} label Answers the text the button has to read, or null to
- *                         leave core's own label alone.
+ * @param {() => (string|null)} label Answers the text the button has to read, or null to
+ *                                    leave core's own label alone.
  * @return {void}
  */
 function relabelPublish( label ) {
@@ -134,7 +134,7 @@ function relabelPublish( label ) {
 
 		if ( ! header ) {
 			// The editor mounts after this script runs, so wait for it rather
-			// than relabelling nothing and giving up.
+			// than relabeling nothing and giving up.
 			window.requestAnimationFrame( watch );
 
 			return;

@@ -26,6 +26,28 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Review_Link {
 
 	/**
+	 * How many revisions are read at a time while looking for an end.
+	 *
+	 * The first one read is nearly always the answer. More are only read past
+	 * autosaves, of which core keeps one per user.
+	 */
+	private const REVISIONS_PER_PAGE = 10;
+
+	/**
+	 * How far the search for an end goes before giving up.
+	 */
+	private const REVISIONS_SEARCHED = 100;
+
+	/**
+	 * The ends already found in this request, by staged copy ID.
+	 *
+	 * One editor load asks for the same copy's ends several times over.
+	 *
+	 * @var array<int, int[]>
+	 */
+	private static array $spans = array();
+
+	/**
 	 * Registers the filters this surface needs.
 	 *
 	 * @return void
@@ -33,13 +55,28 @@ final class Review_Link {
 	public static function init(): void {
 		add_filter( 'rest_revision_query', array( __CLASS__, 'span_staged_revisions' ), 10, 2 );
 		add_filter( 'wp_prepare_revision_for_js', array( __CLASS__, 'withhold_restore' ), 10, 3 );
+
+		// A revision saved, deleted or moved to another post cleans a post
+		// cache on its way, and any of those can change where a span ends.
+		add_action( 'clean_post_cache', array( __CLASS__, 'forget_spans' ) );
+	}
+
+	/**
+	 * Forgets the ends found so far.
+	 *
+	 * @since 0.3.0
+	 *
+	 * @return void
+	 */
+	public static function forget_spans(): void {
+		self::$spans = array();
 	}
 
 	/**
 	 * Which of core's two revision screens reviews a staged change.
 	 *
 	 * The in-editor revisions view (`editor-revisions-header`) does not exist
-	 * before WordPress 7.0; below that the plugin still promises 6.8 (the
+	 * before WordPress 7.0; below that the plugin still promises 6.9 (the
 	 * `Requires at least` header), so review falls back to core's classic
 	 * compare screen, `wp-admin/revision.php`, which has been there since
 	 * revisions themselves. Both are core's, unmodified -- this
@@ -59,6 +96,8 @@ final class Review_Link {
 
 		/**
 		 * Filters which revision screen reviews a staged change.
+		 *
+		 * @since 0.2.0
 		 *
 		 * @param string $surface `'editor'` or `'classic'`.
 		 */
@@ -220,13 +259,21 @@ final class Review_Link {
 	 *               are not two of them.
 	 */
 	private static function span_for( int $staged_copy_id ): array {
-		$revisions = self::staged_revisions( $staged_copy_id );
-
-		if ( count( $revisions ) < 2 ) {
-			return array_map( static fn ( $revision ) => (int) $revision->ID, $revisions );
+		if ( isset( self::$spans[ $staged_copy_id ] ) ) {
+			return self::$spans[ $staged_copy_id ];
 		}
 
-		return array( (int) $revisions[0]->ID, (int) end( $revisions )->ID );
+		$span   = array();
+		$oldest = self::end_of_staged_revisions( $staged_copy_id, 'ASC' );
+
+		if ( $oldest > 0 ) {
+			$newest = self::end_of_staged_revisions( $staged_copy_id, 'DESC' );
+			$span   = $newest === $oldest ? array( $oldest ) : array( $oldest, $newest );
+		}
+
+		self::$spans[ $staged_copy_id ] = $span;
+
+		return $span;
 	}
 
 	/**
@@ -332,7 +379,7 @@ final class Review_Link {
 	 * Which of the staged fields differ between the fork-time baseline and
 	 * the newest staged save.
 	 *
-	 * Whitespace-normalised the way core's own revision comparison is
+	 * Whitespace-normalized the way core's own revision comparison is
 	 * (`wp_text_diff()`), so a change that is only whitespace does not
 	 * read as a change here either.
 	 *
@@ -370,22 +417,41 @@ final class Review_Link {
 	}
 
 	/**
-	 * A staged copy's own saves, oldest first.
+	 * The oldest or the newest of a staged copy's own saves.
 	 *
 	 * Autosaves are a private in-progress copy, not a staged save, and core's
 	 * own revisions view does not offer them as a comparison end either.
 	 *
-	 * @param int $staged_copy_id Staged copy post ID.
-	 * @return WP_Post[] The revisions, oldest first.
+	 * Only the two ends are ever used, so only the ends are read: a long-lived
+	 * copy gains a revision with every save, and loading them all to keep two
+	 * IDs is a cost that grows with the copy's age.
+	 *
+	 * @param int    $staged_copy_id Staged copy post ID.
+	 * @param string $order          `ASC` for the oldest save, `DESC` for the newest.
+	 * @return int The revision ID, or 0 when the copy has no save of its own.
 	 */
-	private static function staged_revisions( int $staged_copy_id ): array {
-		return array_values(
-			array_filter(
-				wp_get_post_revisions( $staged_copy_id, array( 'order' => 'ASC' ) ),
-				static function ( $revision ) {
-					return ! wp_is_post_autosave( $revision );
+	private static function end_of_staged_revisions( int $staged_copy_id, string $order ): int {
+		for ( $offset = 0; $offset < self::REVISIONS_SEARCHED; $offset += self::REVISIONS_PER_PAGE ) {
+			$revisions = wp_get_post_revisions(
+				$staged_copy_id,
+				array(
+					'order'       => $order,
+					'numberposts' => self::REVISIONS_PER_PAGE,
+					'offset'      => $offset,
+				)
+			);
+
+			foreach ( $revisions as $revision ) {
+				if ( ! wp_is_post_autosave( $revision ) ) {
+					return (int) $revision->ID;
 				}
-			)
-		);
+			}
+
+			if ( count( $revisions ) < self::REVISIONS_PER_PAGE ) {
+				break;
+			}
+		}
+
+		return 0;
 	}
 }

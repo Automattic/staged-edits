@@ -48,7 +48,7 @@ final class Drift {
 	/**
 	 * A byte-exact fingerprint of the fields a merge actually writes.
 	 *
-	 * Not normalised: the merge overwrites bytes, so bytes are
+	 * Not normalized: the merge overwrites bytes, so bytes are
 	 * what drift is. This is what lets a content change be told apart from
 	 * everything else that can move `post_modified_gmt` -- and, paired with
 	 * the timestamp, what lets a content change be caught even when the
@@ -114,7 +114,7 @@ final class Drift {
 
 		// The strongest evidence first: recorded content that no longer
 		// matches is drift whatever the timestamps say, or fail to say.
-		if ( '' !== $fingerprint && $fingerprint !== self::fingerprint( $live ) ) {
+		if ( '' !== $fingerprint && self::fingerprint( $live ) !== $fingerprint ) {
 			return 'content';
 		}
 
@@ -195,7 +195,7 @@ final class Drift {
 		 * up: a token captured before a content change that preserved the
 		 * timestamp names a state that no longer exists once that change lands.
 		 */
-		if ( null !== $confirmed && $confirmed === self::state( $live ) ) {
+		if ( null !== $confirmed && self::state( $live ) === $confirmed ) {
 			return true;
 		}
 

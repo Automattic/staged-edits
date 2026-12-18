@@ -146,7 +146,7 @@ final class Entity_Fields {
 	/**
 	 * The labels core gives the locked fields of a post type.
 	 *
-	 * For the editor's canary, which has nothing else to recognise a row by:
+	 * For the editor's canary, which has nothing else to recognize a row by:
 	 * the generic row carries the field's label and no identifier. Read from
 	 * the registry so they are in the site's language.
 	 *

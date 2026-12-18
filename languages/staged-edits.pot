@@ -1,0 +1,726 @@
+# Copyright (C) 2026 Automattic
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"POT-Creation-Date: 2026-12-18T15:15:16+00:00\n"
+"Project-Id-Version: Staged Edits 0.3.0-alpha.3\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staged-edits\n"
+"X-Domain: staged-edits\n"
+"X-Generator: WP-CLI 3.0.1\n"
+
+#. Plugin Name of the plugin
+#: staged-edits.php:3
+msgid "Staged Edits"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: staged-edits.php:4
+msgid "https://github.com/Automattic/staged-edits"
+msgstr ""
+
+#. Description of the plugin
+#: staged-edits.php:5
+msgid "Edit a published post as a private staged copy. The live post keeps serving until you publish the change."
+msgstr ""
+
+#. Author of the plugin
+#: staged-edits.php:9
+msgid "Automattic"
+msgstr ""
+
+#. translators: %s: the words "the editor", linked to the post's edit screen.
+#: includes/class-admin-surfaces.php:300
+#, php-format
+msgid "This change was not saved. Changes to a published post are staged, so open the post in %s to stage it."
+msgstr ""
+
+#: includes/class-admin-surfaces.php:301
+msgid "the editor"
+msgstr ""
+
+#. translators: %s: the words "the staged changes", linked to the staged copy's edit screen.
+#: includes/class-admin-surfaces.php:324
+#, php-format
+msgid "This change was not saved. This post has staged changes waiting to be published, and the title is edited in %s until they are published or discarded."
+msgstr ""
+
+#: includes/class-admin-surfaces.php:325
+#: includes/class-admin-surfaces.php:424
+msgid "the staged changes"
+msgstr ""
+
+#: includes/class-admin-surfaces.php:379
+#: includes/class-admin-surfaces.php:404
+#: includes/class-admin-surfaces.php:419
+msgid "This change was not saved."
+msgstr ""
+
+#: includes/class-admin-surfaces.php:380
+msgid "Staged changes to this post are being published. Try again once that finishes."
+msgstr ""
+
+#: includes/class-admin-surfaces.php:405
+msgid "It would have changed the status of these staged changes, which stay staged until they are published from the block editor or discarded."
+msgstr ""
+
+#. translators: %s: the words "the staged changes", linked to the staged copy's edit screen.
+#: includes/class-admin-surfaces.php:423
+#, php-format
+msgid "This post has staged changes waiting to be published, and its title, content, and excerpt are edited in %s until they are published or discarded."
+msgstr ""
+
+#: includes/class-admin-surfaces.php:516
+msgid "Publish these changes from the block editor."
+msgstr ""
+
+#: includes/class-admin-surfaces.php:533
+#: build/index.js:6
+msgid "The post these changes were staged against is no longer published. They are kept here, and can be published once it is published again."
+msgstr ""
+
+#. translators: %s: the words "the published post", linked to that post on the front end.
+#: includes/class-admin-surfaces.php:552
+#: build/index.js:7
+#, js-format,php-format
+msgid "Your edit was staged instead of updating %s. It keeps serving what it serves now until you publish these changes."
+msgstr ""
+
+#: includes/class-admin-surfaces.php:553
+#: build/index.js:7
+msgid "the published post"
+msgstr ""
+
+#. translators: %s: the words "the published post as it is now", linked to that post on the front end.
+#: includes/class-admin-surfaces.php:559
+#: build/index.js:5
+#, js-format,php-format
+msgid "You are staging edits to a published post. Until you publish them, readers still see %s."
+msgstr ""
+
+#: includes/class-admin-surfaces.php:560
+#: build/index.js:5
+msgid "the published post as it is now"
+msgstr ""
+
+#. translators: Hidden accessibility text, read after a link's own words.
+#: includes/class-admin-surfaces.php:586
+msgid "(opens in a new tab)"
+msgstr ""
+
+#: includes/class-admin-surfaces.php:612
+#: build/index.js:1
+msgid "Review staged changes"
+msgstr ""
+
+#: includes/class-admin-surfaces.php:620
+#: build/index.js:1
+#: build/index.js:15
+msgid "Discard staged changes"
+msgstr ""
+
+#: includes/class-drift.php:163
+#: includes/class-merge.php:92
+#: includes/class-scheduled-publish.php:158
+msgid "The published post this stages no longer exists."
+msgstr ""
+
+#: includes/class-drift.php:174
+msgid "The confirmation did not name a valid published state."
+msgstr ""
+
+#: includes/class-drift.php:234
+#: build/index.js:1
+msgid "The published post was updated after these edits were staged, but its title, content, and excerpt are unchanged. Publishing will not overwrite that update."
+msgstr ""
+
+#: includes/class-drift.php:237
+msgid "The published post changed after these edits were staged. Review the change before publishing."
+msgstr ""
+
+#. translators: %s: the name of the field the editor tried to change.
+#: includes/class-field-lock.php:213
+#, php-format
+msgid "Only the title, content, and excerpt can be staged. Change %s on the published post instead."
+msgstr ""
+
+#: includes/class-fork.php:306
+msgid "Your edit was staged instead of updating the published post. Opening the staged copy."
+msgstr ""
+
+#: includes/class-fork.php:471
+msgid "Your change was not saved. The published post is unchanged, and your edits are still in the editor -- copy them somewhere safe and try again."
+msgstr ""
+
+#: includes/class-merge-route.php:68
+msgid "The published state token the editor was shown, when confirming past a change."
+msgstr ""
+
+#: includes/class-merge-route.php:102
+#: includes/class-scheduled-publish.php:130
+#: includes/class-stage-route.php:146
+msgid "Staging is currently disabled."
+msgstr ""
+
+#: includes/class-merge-route.php:113
+#: includes/class-merge.php:74
+#: includes/class-scheduled-publish.php:140
+msgid "There is nothing staged to publish."
+msgstr ""
+
+#: includes/class-merge-route.php:121
+#: includes/class-merge.php:82
+#: includes/class-scheduled-publish.php:148
+msgid "You are not allowed to publish these changes."
+msgstr ""
+
+#: includes/class-merge.php:100
+#: includes/class-scheduled-publish.php:166
+msgid "The published post is no longer published, so there is nothing to update."
+msgstr ""
+
+#: includes/class-merge.php:108
+#: includes/class-merge.php:211
+#: includes/class-scheduled-publish.php:182
+msgid "These changes are already being published."
+msgstr ""
+
+#: includes/class-merge.php:131
+msgid "These changes are already being published. If that publish was interrupted, reloading this page resumes it."
+msgstr ""
+
+#: includes/class-merge.php:165
+msgid "Publishing these changes was blocked."
+msgstr ""
+
+#: includes/class-merge.php:250
+msgid "Cannot resume from an unrecognized state."
+msgstr ""
+
+#: includes/class-merge.php:433
+msgid "The staged copy is no longer available."
+msgstr ""
+
+#: includes/class-merge.php:439
+msgid "The published post no longer exists."
+msgstr ""
+
+#: includes/class-post-list.php:176
+msgctxt "post status"
+msgid "Staged changes"
+msgstr ""
+
+#: includes/class-post-list.php:179
+msgctxt "post status"
+msgid "Cannot be published"
+msgstr ""
+
+#. translators: %s: the date and time the staged changes will publish, in the site's own formats.
+#: includes/class-post-list.php:207
+#, php-format
+msgctxt "post status"
+msgid "Scheduled for %s"
+msgstr ""
+
+#: includes/class-post-list.php:214
+#: includes/class-post-list.php:594
+msgctxt "post status"
+msgid "Schedule stopped"
+msgstr ""
+
+#: includes/class-post-list.php:251
+#: build/index.js:4
+#: build/index.js:16
+msgid "Stage changes"
+msgstr ""
+
+#: includes/class-post-list.php:278
+#: build/index.js:1
+msgid "Edit staged changes"
+msgstr ""
+
+#: includes/class-post-list.php:287
+#: build/index.js:15
+msgid "Preview changes"
+msgstr ""
+
+#: includes/class-post-list.php:451
+msgctxt "posts list view"
+msgid "Staged changes"
+msgstr ""
+
+#: includes/class-post-list.php:543
+msgctxt "posts list column"
+msgid "Publishing"
+msgstr ""
+
+#: includes/class-post-list.php:602
+msgid "Not scheduled"
+msgstr ""
+
+#: includes/class-post-list.php:666
+#: includes/class-stage-route.php:156
+#: includes/class-stage-route.php:215
+#: includes/class-staged-copy-repository.php:271
+msgid "There is no published post here to stage a change to."
+msgstr ""
+
+#: includes/class-post-list.php:724
+msgid "You are not allowed to discard these staged changes."
+msgstr ""
+
+#: includes/class-post-list.php:740
+msgid "These staged changes are being published, so they cannot be discarded. If that publish was interrupted, open the post to resume it."
+msgstr ""
+
+#: includes/class-post-list.php:795
+#: includes/class-post-list.php:811
+msgid "Discard staged changes?"
+msgstr ""
+
+#. translators: %s: post title.
+#: includes/class-post-list.php:799
+#, php-format
+msgid "The staged changes to \"%s\" will be permanently deleted. They cannot be restored, and the published post keeps serving what it serves now."
+msgstr ""
+
+#: includes/class-post-list.php:804
+msgid "Discard permanently"
+msgstr ""
+
+#: includes/class-post-list.php:806
+msgid "Keep editing"
+msgstr ""
+
+#: includes/class-post-list.php:829
+msgid "The staged changes were discarded. The published post is unchanged."
+msgstr ""
+
+#: includes/class-rest-response.php:139
+msgid "What this request staged for this post, or null when it staged nothing. A write whose staged fields were contained reports success here rather than as an error."
+msgstr ""
+
+#: includes/class-rest-response.php:145
+msgid "Whether this request staged its change instead of applying it to the published post."
+msgstr ""
+
+#: includes/class-rest-response.php:151
+msgid "ID of the staged copy the change was written to."
+msgstr ""
+
+#: includes/class-rest-response.php:157
+msgid "Edit screen for the staged copy. Empty when the acting user cannot edit it."
+msgstr ""
+
+#: includes/class-schedule-route.php:61
+msgid "When to publish these changes. ISO 8601; a time with no offset is treated as site-local, exactly as the date parameter is."
+msgstr ""
+
+#: includes/class-scheduled-publish.php:174
+msgid "These changes cannot be published right now."
+msgstr ""
+
+#: includes/class-scheduled-publish.php:192
+msgid "That is not a date WordPress can schedule."
+msgstr ""
+
+#: includes/class-scheduled-publish.php:203
+msgid "That time has already passed."
+msgstr ""
+
+#: includes/class-scheduled-publish.php:222
+#: build/index.js:4
+msgid "The publish could not be scheduled."
+msgstr ""
+
+#: includes/class-stage-route.php:115
+msgid "The title the editor is holding, unsaved."
+msgstr ""
+
+#: includes/class-stage-route.php:120
+msgid "The content the editor is holding, unsaved."
+msgstr ""
+
+#: includes/class-stage-route.php:125
+msgid "The excerpt the editor is holding, unsaved."
+msgstr ""
+
+#: includes/class-stage-route.php:164
+msgid "You are not allowed to edit this post."
+msgstr ""
+
+#. translators: %s: comma-separated list of field names.
+#: includes/class-stage-route.php:227
+#, php-format
+msgid "Only the title, content, and excerpt can be staged. Change these on the published post instead: %s."
+msgstr ""
+
+#: includes/class-stage-route.php:262
+#: includes/class-stage-route.php:274
+#: build/index.js:4
+msgid "The change was not staged. The published post is unchanged, and your edits are still here."
+msgstr ""
+
+#: includes/class-staged-copy-repository.php:263
+msgid "This post type does not stage changes."
+msgstr ""
+
+#: includes/class-staged-copy-repository.php:279
+msgid "This post type does not keep revisions, so a staged change could not be reviewed or rolled back."
+msgstr ""
+
+#: includes/class-staged-copy-repository.php:304
+msgid "A publish is already in progress for this post. Try again once it finishes."
+msgstr ""
+
+#: includes/class-staged-copy-repository.php:365
+msgid "The change was not saved. The published post is unchanged, and your edits are still here."
+msgstr ""
+
+#: includes/class-staged-copy-repository.php:532
+msgid "Someone else is staging a change to this post right now. Try again in a moment."
+msgstr ""
+
+#: includes/class-staged-copy-repository.php:619
+#: includes/class-staged-copy-repository.php:628
+msgid "Could not establish a staged copy of this post."
+msgstr ""
+
+#: includes/class-staged-copy-repository.php:720
+msgid "This post has staged changes waiting to be published. Publish or discard them before editing the published post."
+msgstr ""
+
+#: includes/class-status.php:50
+msgctxt "post status"
+msgid "Staged"
+msgstr ""
+
+#. translators: 1: published post ID, 2: staged copy ID.
+#: includes/class-write-guard.php:821
+#, php-format
+msgid "Staged Edits refused this write. Post %1$d has staged changes waiting in staged copy %2$d, so its title, content, and excerpt cannot be changed until they are published (wp staged-edits publish %2$d --user=<user>) or discarded. The error below is WordPress's own and names the wrong problem."
+msgstr ""
+
+#. translators: %1$d: staged copy ID.
+#: includes/class-write-guard.php:829
+#, php-format
+msgid "Staged Edits refused this write. Post %1$d is a staged copy and cannot be given another status. Publish it with wp staged-edits publish %1$d --user=<user>, or trash it to discard it. The error below is WordPress's own and names the wrong problem."
+msgstr ""
+
+#. translators: %1$d: published post ID.
+#: includes/class-write-guard.php:836
+#, php-format
+msgid "Staged Edits refused this write. Staged changes to post %1$d are being published. Try again once that finishes, or run wp staged-edits repair %1$d if it was interrupted. The error below is WordPress's own and names the wrong problem."
+msgstr ""
+
+#: includes/class-write-guard.php:1228
+msgid "The change could not be written to the staged copy."
+msgstr ""
+
+#: build/index.js:1
+msgid "Could not publish these changes."
+msgstr ""
+
+#: build/index.js:1
+msgid "Your changes could not be saved, so nothing was published. The published post is unchanged."
+msgstr ""
+
+#: build/index.js:1
+msgid "The published post changed"
+msgstr ""
+
+#: build/index.js:1
+msgid "The published post changed while these edits were staged. Review that change before continuing: publishing now will overwrite it."
+msgstr ""
+
+#: build/index.js:1
+msgid "Review the change"
+msgstr ""
+
+#: build/index.js:1
+msgid "Cancel"
+msgstr ""
+
+#: build/index.js:1
+msgid "Overwrite and publish"
+msgstr ""
+
+#: build/index.js:1
+msgid "Compare as text"
+msgstr ""
+
+#: build/index.js:1
+msgid "Review what changed on the published post"
+msgstr ""
+
+#: build/index.js:1
+msgid "Some of this screen may show WordPress defaults; your changes still stage safely."
+msgstr ""
+
+#. translators: %s: display name of the editor who staged the change.
+#: build/index.js:2
+#, js-format
+msgid "This post has staged changes by %s, waiting to be published."
+msgstr ""
+
+#: build/index.js:2
+msgid "This post has staged changes waiting to be published."
+msgstr ""
+
+#. translators: %s: the date and time the staged changes are due to publish.
+#: build/index.js:3
+#, js-format
+msgid "Those changes are scheduled to publish on %s."
+msgstr ""
+
+#: build/index.js:3
+msgid "The title, content, and excerpt are locked here until those changes are published or discarded. Everything else cannot be staged and saves straight to the published post: a change to the slug, publish date, author, categories, tags, or featured image goes live at once."
+msgstr ""
+
+#: build/index.js:3
+msgid "Published post"
+msgstr ""
+
+#: build/index.js:3
+msgid "Edit"
+msgstr ""
+
+#: build/index.js:3
+msgid "Edit the published post (opens in a new tab)"
+msgstr ""
+
+#: build/index.js:3
+msgid "Slug, publish date, author, categories, tags, featured image, and discussion are set on the published post."
+msgstr ""
+
+#: build/index.js:3
+msgid "Clear"
+msgstr ""
+
+#: build/index.js:3
+msgid "Change"
+msgstr ""
+
+#: build/index.js:3
+msgid "Schedule"
+msgstr ""
+
+#: build/index.js:3
+msgid "Immediately"
+msgstr ""
+
+#: build/index.js:3
+msgid "Publish at"
+msgstr ""
+
+#. translators: %s: when the staged changes will be published: a date and time, or the word "Immediately".
+#: build/index.js:4
+#, js-format
+msgid "Change publish time: %s"
+msgstr ""
+
+#: build/index.js:4
+msgid "The schedule could not be canceled."
+msgstr ""
+
+#: build/index.js:4
+msgid "Staging…"
+msgstr ""
+
+#. translators: %s: title of the deleted published post.
+#: build/index.js:6
+#, js-format
+msgid "The published post these changes were staged against (\"%s\") was deleted. The changes are kept here, but there is nothing to publish them to."
+msgstr ""
+
+#: build/index.js:6
+msgid "The published post these changes were staged against was deleted. The changes are kept here, but there is nothing to publish them to."
+msgstr ""
+
+#. translators: %s: the date and time these changes are due to publish.
+#: build/index.js:8
+#, js-format
+msgid "These changes are scheduled to publish on %s."
+msgstr ""
+
+#: build/index.js:8
+msgid "Your staged changes are published. The post kept its URL, date, and comments."
+msgstr ""
+
+#: build/index.js:8
+msgid "View Post"
+msgstr ""
+
+#: build/index.js:8
+msgid "The published post was updated after these edits were staged. Its title, content, and excerpt are unchanged."
+msgstr ""
+
+#: build/index.js:8
+msgid "Someone changed the published post after these edits were staged. Publishing these changes will overwrite that change."
+msgstr ""
+
+#. translators: %s: the date and time these changes were due to publish.
+#: build/index.js:9
+#, js-format
+msgid "These changes were due to publish on %s. The published post changed first, so they were not published and nothing was overwritten."
+msgstr ""
+
+#. translators: %s: the date and time these changes were due to publish.
+#: build/index.js:10
+#, js-format
+msgid "These changes were due to publish on %s, but the person who scheduled them can no longer publish this post."
+msgstr ""
+
+#. translators: %s: the date and time these changes were due to publish.
+#: build/index.js:11
+#, js-format
+msgid "These changes were due to publish on %s. The published post is no longer available to publish to."
+msgstr ""
+
+#. translators: %s: the date and time these changes were due to publish.
+#: build/index.js:12
+#, js-format
+msgid "These changes were due to publish on %s. Staging was switched off at the time, so they were not published."
+msgstr ""
+
+#. translators: %s: the date and time these changes were due to publish.
+#: build/index.js:13
+#, js-format
+msgid "These changes were due to publish on %s, but a publish that did not finish is still in the way."
+msgstr ""
+
+#. translators: %s: the date and time these changes were due to publish.
+#: build/index.js:14
+#, js-format
+msgid "These changes were due to publish on %s and were not published."
+msgstr ""
+
+#: build/index.js:14
+msgid "Staged changes"
+msgstr ""
+
+#: build/index.js:14
+msgid "Review"
+msgstr ""
+
+#: build/index.js:14
+#: modules/entity-fields.js:93
+msgid "Staged"
+msgstr ""
+
+#: build/index.js:14
+msgid "Status"
+msgstr ""
+
+#. translators: %s: the post's status, always "Staged" here.
+#: build/index.js:15
+#, js-format
+msgid "%s: review staged changes"
+msgstr ""
+
+#: build/index.js:15
+msgid "Save changes"
+msgstr ""
+
+#: build/index.js:15
+msgid "Changes staged."
+msgstr ""
+
+#: build/index.js:15
+msgid "Your change was staged. The published post is unchanged."
+msgstr ""
+
+#: build/index.js:15
+msgid "Not saved. This post already has staged changes, and they are the only place its title, content, and excerpt can be edited."
+msgstr ""
+
+#: build/index.js:15
+msgid "The author"
+msgstr ""
+
+#: build/index.js:15
+msgid "Categories"
+msgstr ""
+
+#: build/index.js:15
+msgid "Comments"
+msgstr ""
+
+#: build/index.js:15
+msgid "The publish date"
+msgstr ""
+
+#: build/index.js:15
+msgid "The featured image"
+msgstr ""
+
+#: build/index.js:15
+msgid "The post format"
+msgstr ""
+
+#: build/index.js:15
+msgid "The order"
+msgstr ""
+
+#: build/index.js:15
+msgid "Custom fields"
+msgstr ""
+
+#: build/index.js:15
+msgid "The parent"
+msgstr ""
+
+#: build/index.js:15
+msgid "The password"
+msgstr ""
+
+#: build/index.js:15
+msgid "Pingbacks"
+msgstr ""
+
+#: build/index.js:15
+msgid "The slug"
+msgstr ""
+
+#: build/index.js:15
+msgid "The status"
+msgstr ""
+
+#: build/index.js:15
+msgid "Sticky"
+msgstr ""
+
+#: build/index.js:15
+msgid "Tags"
+msgstr ""
+
+#: build/index.js:15
+msgid "The template"
+msgstr ""
+
+#. translators: %s: the names of the fields that were changed, as a list.
+#: build/index.js:16
+#, js-format
+msgid "%s cannot be staged. Undo that change to save, or change it on the published post after your text change is staged."
+msgstr ""
+
+#: build/index.js:16
+msgid "Undo those changes"
+msgstr ""
+
+#: build/index.js:16
+msgid "Publish changes now"
+msgstr ""
+
+#: build/index.js:16
+msgid "Publish changes"
+msgstr ""
+
+#: build/index.js:16
+msgid "Save"
+msgstr ""

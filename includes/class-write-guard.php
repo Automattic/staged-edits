@@ -92,7 +92,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * A sync client, headless publisher, or scheduled importer writing to a post
  * that happens to have a staged copy now gets an error where it used to get 200,
  * and its content does not reach readers until somebody clears the copy. That is
- * louder than before and it is meant to be: the previous behaviour spent
+ * louder than before and it is meant to be: the previous behavior spent
  * somebody's staged work to keep the integration quiet.
  *
  * No filter exempts a caller from this. A filter that did would be the defect
@@ -281,7 +281,7 @@ final class Write_Guard {
 	 *
 	 * Recorded so channel detection can read the request's own `X-WP-Nonce`
 	 * header rather than guessing from superglobals, and so a REST write is
-	 * recognised as one wherever `wp_insert_post()` is reached from.
+	 * recognized as one wherever `wp_insert_post()` is reached from.
 	 *
 	 * @var WP_REST_Request|null
 	 */
@@ -825,14 +825,14 @@ final class Write_Guard {
 
 			case self::BLOCK_STAGED_STATUS:
 				return sprintf(
-					/* translators: %d: staged copy ID. */
+					/* translators: %1$d: staged copy ID. */
 					__( 'Staged Edits refused this write. Post %1$d is a staged copy and cannot be given another status. Publish it with wp staged-edits publish %1$d --user=<user>, or trash it to discard it. The error below is WordPress\'s own and names the wrong problem.', 'staged-edits' ),
 					$copy_id
 				);
 
 			case self::BLOCK_MERGING:
 				return sprintf(
-					/* translators: %d: published post ID. */
+					/* translators: %1$d: published post ID. */
 					__( 'Staged Edits refused this write. Staged changes to post %1$d are being published. Try again once that finishes, or run wp staged-edits repair %1$d if it was interrupted. The error below is WordPress\'s own and names the wrong problem.', 'staged-edits' ),
 					$live_id
 				);
@@ -1295,9 +1295,12 @@ final class Write_Guard {
 	 *
 	 * Best-effort by design, and worth saying so plainly: core exposes no request
 	 * origin at this seam, so every arm below is an inference from a constant, a
-	 * request header, or an admin page name. It labels an event for a site's own
-	 * audit trail and decides nothing about containment, which is why an inference
-	 * is good enough here and would not be anywhere else.
+	 * request header, or an admin page name. It mostly labels an event for a
+	 * site's own audit trail. It never decides whether a post with a staged copy
+	 * is locked. The one thing it does decide is a first save by a logged-in
+	 * user without the direct-publish capability: Quick Edit is refused, and a
+	 * token, XML-RPC or WP-CLI write publishes through the programmatic
+	 * first-save seam while that is open. Every other channel stages.
 	 *
 	 * `rest-token` covers application passwords, OAuth, and anything else without
 	 * a `wp_rest` nonce; those are not reliably distinguishable from each other at

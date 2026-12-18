@@ -195,7 +195,7 @@ final class Staged_Copy_Repository {
 	/**
 	 * When a copy was staged, in GMT.
 	 *
-	 * The copy's creation date, which nothing moves afterwards. Its modified
+	 * The copy's creation date, which nothing moves afterward. Its modified
 	 * date moves with every save and answers a different question.
 	 *
 	 * @param WP_Post $staged_copy The staged copy.
@@ -235,7 +235,7 @@ final class Staged_Copy_Repository {
 			return false;
 		}
 
-		return $live_id === (int) get_post_meta( $staged_copy_id, self::LIVE_META, true );
+		return (int) get_post_meta( $staged_copy_id, self::LIVE_META, true ) === $live_id;
 	}
 
 	/**

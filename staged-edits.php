@@ -4,12 +4,13 @@
  * Plugin URI:        https://github.com/Automattic/staged-edits
  * Description:       Edit a published post as a private staged copy. The live post keeps serving until you publish the change.
  * Version:           0.3.0-alpha.3
- * Requires at least: 6.8
+ * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Automattic
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       staged-edits
+ * Domain Path:       /languages
  *
  * @package StagedEdits
  */
@@ -29,11 +30,12 @@ const PLUGIN_FILE = __FILE__;
 require_once __DIR__ . '/includes/autoload.php';
 
 /*
- * Loaded eagerly rather than through the autoloader. It declares the public
- * `is_staged()` predicate, and an integration guarding with `function_exists()`
- * must get a truthful answer whether or not anything has touched the class yet.
+ * Loaded eagerly, because the autoloader only loads classes. It declares the
+ * public `is_staged()` predicate, and an integration guarding with
+ * `function_exists()` must get a truthful answer whether or not anything has
+ * touched a class yet.
  */
-require_once __DIR__ . '/includes/class-events.php';
+require_once __DIR__ . '/includes/functions.php';
 
 /**
  * Whether staging is enabled for this request.
@@ -101,6 +103,8 @@ function staged_post_types(): array {
  * @return void
  */
 function bootstrap(): void {
+	load_plugin_textdomain( 'staged-edits', false, dirname( plugin_basename( PLUGIN_FILE ) ) . '/languages' );
+
 	Status::init();
 	Capabilities::init();
 	Admin_Surfaces::init();

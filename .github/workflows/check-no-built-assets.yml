@@ -1,0 +1,39 @@
+name: Check for Built Assets
+
+on:
+  pull_request:
+    paths:
+      - 'build/**'
+
+# Disable all permissions by default; grant minimal permissions per job
+permissions: {}
+
+jobs:
+  check:
+    name: Verify No Built Assets Committed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check for built assets
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          BUILT_FILES=$(git diff --name-only "origin/${BASE_REF}...HEAD" | grep -E '^(build|dist)/' || true)
+
+          if [ -n "$BUILT_FILES" ]; then
+            echo "❌ Built assets detected in PR:"
+            echo "$BUILT_FILES"
+            echo ""
+            echo "Built assets should not be committed. They are generated automatically."
+            echo "To fix: git rm -r build/ && git commit"
+            exit 1
+          fi
+
+          echo "✅ No built assets found"

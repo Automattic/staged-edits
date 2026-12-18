@@ -4,7 +4,7 @@
  * Nothing here stages anything. The Site Editor fires the same
  * `enqueue_block_editor_assets` hook the post editor does, and the plugin's
  * stylesheet depends on the post editor's own. That sheet hides every direct
- * child of `#wpbody-content` it does not recognise, the Site Editor's root
+ * child of `#wpbody-content` it does not recognize, the Site Editor's root
  * among them, so loading it there rendered the whole app under
  * `display: none`: an admin bar over a white page, with no error anywhere.
  * Only a browser can see that.

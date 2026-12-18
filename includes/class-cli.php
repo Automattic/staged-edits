@@ -263,7 +263,7 @@ final class CLI {
 	 * `wp staged-edits schedule <copy> --at=<datetime>`
 	 *
 	 * Runs as WP-CLI's own `--user` global, the same flag every WP-CLI
-	 * command already reads: `wp staged-edits schedule 123 --at="+2 minutes"
+	 * command already reads: `wp staged-edits schedule 123 --at="2027-01-15T09:00:00"
 	 * --user=admin`. That person becomes the acting user when the schedule
 	 * fires, exactly as scheduling from the editor would make
 	 * the person clicking the acting user.

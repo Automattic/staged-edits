@@ -13,7 +13,7 @@
  * path, which refuses it (`staged_edits_live_locked`), so without the lock the
  * primary button would sit there promising a save that cannot succeed.
  * Locking it with core's own `lockPostSaving` -- the same mechanism
- * `PostPublishButton` already reads to grey itself out -- means the button
+ * `PostPublishButton` already reads to gray itself out -- means the button
  * simply cannot be clicked while that is true, rather than being clicked and
  * refused. It is scoped to the three fields, not to the whole screen: a
  * category or a featured image saved from here still applies, so
@@ -27,7 +27,7 @@
  * screen will not save -- and it has to be legible before the first keystroke,
  * not after the save.
  *
- * A warning rather than an info, for the same reason. Info is the colour core
+ * A warning rather than an info, for the same reason. Info is the color core
  * uses for something worth knowing; this is a screen where the title, content,
  * and excerpt do not do what typing into them usually does. An editor who reads
  * past it loses work, which is the line between the two.
@@ -78,11 +78,11 @@ function who( ctx ) {
 					'staged-edits'
 				),
 				ctx.stagedBy
-		  )
+			)
 		: __(
 				'This post has staged changes waiting to be published.',
 				'staged-edits'
-		  );
+			);
 }
 
 /**

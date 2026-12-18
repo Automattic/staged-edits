@@ -7,11 +7,13 @@
 	"scripts": {
 		"build": "wp-scripts build",
 		"start": "wp-scripts start",
+		"dev": "wp-scripts start",
 		"lint:js": "wp-scripts lint-js src tests/e2e",
+		"lint:css": "wp-scripts lint-style \"src/**/*.scss\"",
 		"env:start": "wp-env start",
 		"env:stop": "wp-env stop",
-		"test:php": "wp-env run tests-cli --env-cwd=wp-content/plugins/$(basename \"$PWD\") composer test:unit",
-		"test:php:multisite": "wp-env run tests-cli --env-cwd=wp-content/plugins/$(basename \"$PWD\") composer test:multisite",
+		"test:php": "composer test:integration",
+		"test:php:multisite": "composer test:integration-ms",
 		"validate:integration": "bash scripts/validate-integration.sh",
 		"test:e2e": "playwright test",
 		"test:e2e:ui": "playwright test --ui",
@@ -28,15 +30,18 @@
 		"@wordpress/e2e-test-utils-playwright": "^1.53.0",
 		"@wordpress/editor": "^14.53.0",
 		"@wordpress/element": "^8.5.0",
-		"@wordpress/env": "^10.0.0",
+		"@wordpress/env": "^11.15.0",
 		"@wordpress/escape-html": "^3.53.0",
 		"@wordpress/hooks": "^4.53.0",
 		"@wordpress/i18n": "^6.26.0",
 		"@wordpress/notices": "^5.53.0",
 		"@wordpress/plugins": "^7.53.0",
 		"@wordpress/primitives": "^4.53.0",
-		"@wordpress/scripts": "^34.0.0",
+		"@wordpress/scripts": "^36.0.0",
 		"@wordpress/url": "^4.53.0",
 		"typescript": "^5.9.0"
+	},
+	"overrides": {
+		"@types/node": "^24.0.0"
 	}
 }

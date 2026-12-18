@@ -228,7 +228,7 @@ export function PublishChanges() {
 	 *
 	 * The save is still the condition, though, not a formality. If it fails --
 	 * a locked field the copy cannot carry, a network that dropped -- the post
-	 * is still dirty afterwards, and nothing is published, because publishing
+	 * is still dirty afterward, and nothing is published, because publishing
 	 * would then send the older words the database is holding rather than the
 	 * ones on screen.
 	 *
@@ -338,11 +338,11 @@ export function PublishChanges() {
 					? __(
 							'The published post was updated after these edits were staged, but its title, content, and excerpt are unchanged. Publishing will not overwrite that update.',
 							'staged-edits'
-					  )
+						)
 					: __(
 							'The published post changed while these edits were staged. Review that change before continuing: publishing now will overwrite it.',
 							'staged-edits'
-					  ) }
+						) }
 			</Notice>
 
 			{ !! drift.history_url && (

@@ -1,21 +1,50 @@
-<?xml version="1.0"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <phpunit
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/9.6/phpunit.xsd"
 	bootstrap="tests/bootstrap.php"
-	backupGlobals="false"
+	cacheResultFile=".phpunit.cache/test-results"
+	executionOrder="depends,defects"
+	forceCoversAnnotation="false"
+	beStrictAboutCoversAnnotation="false"
+	beStrictAboutOutputDuringTests="true"
+	beStrictAboutTodoAnnotatedTests="true"
+	convertDeprecationsToExceptions="true"
 	colors="true"
-	convertErrorsToExceptions="true"
-	convertNoticesToExceptions="true"
-	convertWarningsToExceptions="true"
-	>
+	failOnRisky="true"
+	failOnWarning="true"
+	verbose="true"
+	testdox="true">
+
 	<testsuites>
-		<testsuite name="staged-edits">
-			<directory suffix=".php">./tests/</directory>
-			<exclude>./tests/bootstrap.php</exclude>
-			<exclude>./tests/fixtures</exclude>
+		<testsuite name="unit">
+			<directory>tests/Unit</directory>
+		</testsuite>
+		<testsuite name="integration">
+			<directory>tests/Integration</directory>
 		</testsuite>
 	</testsuites>
+
+	<php>
+		<!-- wp-env runs as one environment, so the tests share the development site's database. The test suite drops and reinstalls every table with its prefix, so give the tests their own. wp-env's wp-config.php reads this variable. -->
+		<env name="WORDPRESS_TABLE_PREFIX" value="wptests_"/>
+	</php>
+
 	<extensions>
 		<!-- Ends the "request" between tests; see the class for why. -->
-		<extension class="StagedEdits\Tests\Request_State" file="tests/fixtures/class-request-state.php"/>
+		<extension class="StagedEdits\Tests\Fixtures\RequestState"/>
 	</extensions>
+
+	<coverage cacheDirectory=".phpunit.cache/code-coverage" processUncoveredFiles="true">
+		<include>
+			<directory suffix=".php">includes</directory>
+			<file>staged-edits.php</file>
+			<file>uninstall.php</file>
+		</include>
+		<report>
+			<text outputFile="php://stdout"/>
+			<clover outputFile=".phpunit.cache/clover.xml"/>
+			<html outputDirectory=".phpunit.cache/coverage-html"/>
+		</report>
+	</coverage>
 </phpunit>

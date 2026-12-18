@@ -35,7 +35,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * - **Skipped.** Not due yet, no longer scheduled, or a merge already in
  *   flight. Nothing is touched and the schedule stands, because none of these
  *   say the schedule is over -- the next tick, or the merge that is already
- *   running, is still going to honour it.
+ *   running, is still going to honor it.
  * - **Refused.** The schedule cannot be kept: the copy or its published post
  *   is no longer in a state that can be merged, the scheduler has lost the
  *   capability, or the merge itself refused (most often drift). The copy is
@@ -398,7 +398,7 @@ final class Scheduled_Publish {
 				 *
 				 * The default is the site's `scheduled_publish_overrides_drift`
 				 * config for this kind of drift (see `Config`), and false when
-				 * that is unset, unrecognised, or the constant is not defined.
+				 * that is unset, unrecognized, or the constant is not defined.
 				 * False refuses exactly as `Drift::check()` refuses an editor
 				 * who has not confirmed: the copy is kept, marked, and
 				 * unscheduled, so a human decides. A callback on this filter
@@ -588,11 +588,11 @@ final class Scheduled_Publish {
 	/**
 	 * Marks a schedule as refused, unschedules it, and announces it.
 	 *
-	 * @param int             $copy_id Staged copy post ID.
-	 * @param int             $live_id Published post ID, or 0 when it cannot
-	 *                                 be resolved.
-	 * @param string          $reason  Why it was refused.
-	 * @param WP_Error|null   $error   The merge's own refusal, when there was one.
+	 * @param int                  $copy_id Staged copy post ID.
+	 * @param int                  $live_id Published post ID, or 0 when it cannot
+	 *                                      be resolved.
+	 * @param string               $reason  Why it was refused.
+	 * @param WP_Error|null        $error   The merge's own refusal, when there was one.
 	 * @param array<string, mixed> $sched The schedule being refused.
 	 * @return array{outcome: string, reason: string, result: WP_Error|null}
 	 */
