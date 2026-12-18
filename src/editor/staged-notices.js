@@ -27,7 +27,7 @@ import { useSchedule } from './schedule-context';
  * @return {string} The format string, with one `%s`.
  */
 const stagedFormat = () =>
-	/* translators: %s: the words "the published post as it is now". */
+	/* translators: %s: the words "the published post as it is now", linked to that post on the front end. */
 	__(
 		'You are staging edits to a published post. Until you publish them, readers still see %s.',
 		'staged-edits'
@@ -168,7 +168,7 @@ export function statusSentence( ctx ) {
 	if ( ! ctx.stranded ) {
 		return ctx.justForked
 			? sprintf(
-					/* translators: %s: the words "the published post". */
+					/* translators: %s: the words "the published post", linked to that post on the front end. */
 					__(
 						'Your edit was staged instead of updating %s. It keeps serving what it serves now until you publish these changes.',
 						'staged-edits'
