@@ -29,13 +29,15 @@ Edit a published post as a private staged copy. The live post keeps serving unti
   <a href="https://github.com/Automattic/staged-edits/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-3e6859" alt="License: GPL-2.0-or-later"></a>
 </p>
 
+<p align="center">
+  <a href="docs/walkthrough/media/staged-edits-walkthrough.mp4"><img src="docs/walkthrough/media/poster-play.jpg" width="720" alt="Watch the walkthrough: Staged Edits in two minutes"></a>
+</p>
+
+<p align="center"><em>An edit to a published post in stock WordPress, then the same edit with Staged Edits: review, a refused publish, publishing, scheduling, WP-CLI and discarding. <a href="docs/walkthrough/">How it was made</a>.</em></p>
+
 ## Description
 
 Updating a published story shouldn't mean gambling with what readers see.
-
-[![Staged Edits, a 2-minute walkthrough: play the video](docs/walkthrough/media/poster.jpg)](docs/walkthrough/media/staged-edits-walkthrough.mp4)
-
-*A two-minute walkthrough: an edit to a published post in stock WordPress, then the same edit with Staged Edits, through review, a refused publish, publishing, scheduling, WP-CLI and discarding. [How it was made](docs/walkthrough/).*
 
 Staged Edits lets editors revise and review published content without it going live as soon as they hit save. A change to a published post is staged as a private staged copy, and stays staged until someone publishes it deliberately. The published post keeps serving, unchanged, until someone deliberately publishes the change.
 
