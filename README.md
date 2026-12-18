@@ -11,6 +11,24 @@ Contributors: automattic
 
 Edit a published post as a private staged copy. The live post keeps serving until you publish the change.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-banner-dark.svg">
+    <img src=".github/assets/readme-banner-light.svg" width="100%" alt="A published post stays live while a private staged copy of it carries the change.">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Automattic/staged-edits/releases"><img src="https://img.shields.io/github/v/release/Automattic/staged-edits?include_prereleases&sort=semver&label=release&color=96621c" alt="Latest release"></a>
+  <a href="https://github.com/Automattic/staged-edits/actions/workflows/integration.yml"><img src="https://github.com/Automattic/staged-edits/actions/workflows/integration.yml/badge.svg?branch=main" alt="Integration tests on main"></a>
+  <a href="https://github.com/Automattic/staged-edits/actions/workflows/e2e.yml"><img src="https://github.com/Automattic/staged-edits/actions/workflows/e2e.yml/badge.svg?branch=main" alt="End-to-end tests on main"></a>
+  <a href="https://github.com/Automattic/staged-edits/actions/workflows/php-lint.yml"><img src="https://github.com/Automattic/staged-edits/actions/workflows/php-lint.yml/badge.svg?branch=main" alt="Coding standards on main"></a>
+  <br>
+  <img src="https://img.shields.io/badge/WordPress-6.9%2B-3858e9?logo=wordpress&logoColor=white" alt="Requires WordPress 6.9 or later">
+  <img src="https://img.shields.io/badge/PHP-8.2%2B-777bb4?logo=php&logoColor=white" alt="Requires PHP 8.2 or later">
+  <a href="https://github.com/Automattic/staged-edits/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-3e6859" alt="License: GPL-2.0-or-later"></a>
+</p>
+
 ## Description
 
 Updating a published story shouldn't mean gambling with what readers see.
