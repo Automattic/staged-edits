@@ -18,7 +18,7 @@ import { useDispatch } from '@wordpress/data';
 import { date, dateI18n, getDate, getSettings } from '@wordpress/date';
 import { PluginPostStatusInfo } from '@wordpress/editor';
 import { useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 
 import { context } from './context';
@@ -335,6 +335,11 @@ export function ScheduleRow() {
 							className="staged-edits-schedule-row__button"
 							onClick={ onToggle }
 							aria-expanded={ isOpen }
+							aria-label={ sprintf(
+								/* translators: %s: when the staged changes will be published: a date and time, or the word "Immediately". */
+								__( 'Change publish time: %s', 'staged-edits' ),
+								label
+							) }
 							variant="tertiary"
 							size="compact"
 							text={ label }

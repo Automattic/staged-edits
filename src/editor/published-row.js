@@ -91,7 +91,7 @@ export function PublishedRow() {
 					 */
 					text={ __( 'Edit', 'staged-edits' ) }
 					aria-label={ __(
-						'Edit the published post',
+						'Edit the published post (opens in a new tab)',
 						'staged-edits'
 					) }
 					variant="tertiary"

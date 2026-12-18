@@ -260,7 +260,7 @@ class QuickEditTest extends TestCase {
 		$this->assertStringContainsString( 'This change was not saved.', $message );
 		$this->assertStringContainsString( 'staged', $message );
 		$this->assertStringContainsString( 'post=' . $this->live_id, $message );
-		$this->assertStringContainsString( 'the editor</a>', $message );
+		$this->assertStringContainsString( '>the editor<span class="screen-reader-text"> (opens in a new tab)</span></a>', $message );
 
 		$this->assertSame( 'Meridian Active, Summer collection', $this->stored( $this->live_id, 'post_title' ) );
 		$this->assertNull( Staged_Copy_Repository::find_for_live( $this->live_id ) );

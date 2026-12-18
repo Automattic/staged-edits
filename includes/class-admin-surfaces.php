@@ -579,9 +579,11 @@ final class Admin_Surfaces {
 		}
 
 		return sprintf(
-			'<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',
+			'<a href="%1$s" target="_blank" rel="noopener noreferrer">%2$s<span class="screen-reader-text"> %3$s</span></a>',
 			esc_url( $url ),
-			esc_html( $label )
+			esc_html( $label ),
+			/* translators: Hidden accessibility text, read after a link's own words. */
+			esc_html__( '(opens in a new tab)', 'staged-edits' )
 		);
 	}
 
