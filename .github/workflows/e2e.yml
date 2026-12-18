@@ -1,0 +1,115 @@
+name: E2E Tests
+
+on:
+  push:
+    paths:
+      - '**.php'
+      - '**.js'
+      - '**.scss'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'playwright.config.js'
+      - '.wp-env.json'
+      - 'tests/e2e/**'
+      - '.github/workflows/e2e.yml'
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - '**.php'
+      - '**.js'
+      - '**.scss'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'playwright.config.js'
+      - '.wp-env.json'
+      - 'tests/e2e/**'
+      - '.github/workflows/e2e.yml'
+  workflow_dispatch:
+
+# Disable all permissions by default; grant minimal permissions per job
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Playwright on WP ${{ matrix.wp == 'master' && 'trunk' || matrix.wp }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # The suite takes about a quarter of an hour on one worker, and retries
+    # and a shared runner stretch that. Anything past this is a wedged wp-env
+    # or browser, not a slow test.
+    timeout-minutes: 45
+
+    strategy:
+      fail-fast: false
+      # End-to-end tests vary WordPress, not PHP: the editor's markup is what
+      # breaks them, and the integration matrix already covers PHP. So: the
+      # lowest supported WordPress, the one in the readme's "Tested up to",
+      # and the next one, each on the PHP in .wp-env.json.
+      matrix:
+        wp: ['6.9', '7.2', 'master']
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install Node.js dependencies
+        run: npm ci
+
+      # The specs drive build/index.js, not src/.
+      - name: Build
+        run: npm run build
+
+      # `WordPress/WordPress#6.9` is the 6.9.0 tag, not the newest 6.9.x, so a
+      # version is resolved to its newest point release on the mirror. `master`
+      # is trunk and is used as it is.
+      - name: Choose WordPress
+        env:
+          WP: ${{ matrix.wp }}
+        run: |
+          if [ "$WP" = "master" ]; then
+            core="master"
+          else
+            core=$(git ls-remote --tags https://github.com/WordPress/WordPress.git 'refs/tags/*' \
+              | awk -F/ '{ print $3 }' | grep -E "^${WP//./\\.}(\.[0-9]+)?$" | sort -V | tail -n 1)
+            if [ -z "$core" ]; then
+              echo "::error title=No WordPress $WP::The GitHub mirror has no $WP tag." >&2
+              exit 1
+            fi
+          fi
+          echo "Testing against WordPress $core"
+          echo "WP_ENV_CORE=WordPress/WordPress#$core" >> "$GITHUB_ENV"
+
+      - name: Setup wp-env
+        run: npx --no wp-env start
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright
+        run: npm run test:e2e
+
+      # Screenshots and traces are only written for failures, and the HTML
+      # report is what makes them readable without a local checkout.
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-artifacts-wp-${{ matrix.wp }}
+          path: |
+            artifacts/test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

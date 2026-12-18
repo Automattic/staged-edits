@@ -1,0 +1,115 @@
+name: Integration Tests
+
+on:
+  push:
+    paths:
+      - '**.php'
+      - 'composer.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'phpunit.xml.dist'
+      - '.wp-env.json'
+      - '.github/workflows/integration.yml'
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - '**.php'
+      - 'composer.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'phpunit.xml.dist'
+      - '.wp-env.json'
+      - '.github/workflows/integration.yml'
+  workflow_dispatch:
+
+# Disable all permissions by default; grant minimal permissions per job
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: WP ${{ matrix.wp == 'master' && 'trunk' || matrix.wp }} on PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    env:
+      # Without this, the tests run on the PHP version in .wp-env.json,
+      # whatever the matrix says.
+      WP_ENV_PHP_VERSION: ${{ matrix.php }}
+
+    strategy:
+      fail-fast: false
+      # The lowest supported WordPress (6.9) and the one in the readme's
+      # "Tested up to" (7.2), each on every PHP version the plugin supports,
+      # then the next WordPress on the latest PHP. The versions are literal
+      # lists on purpose: `vip-integration validate` reads them from this file
+      # as its compatibility evidence (rule 7). Raise 7.2 with each WordPress
+      # release.
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5']
+        wp: ['6.9', '7.2']
+        include:
+          - php: '8.5'
+            wp: 'master'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install Node.js dependencies
+        run: npm ci
+
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer
+
+      - name: Install Composer dependencies
+        uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+        with:
+          composer-options: --prefer-dist --no-progress
+
+      # `WordPress/WordPress#6.9` is the 6.9.0 tag, not the newest 6.9.x, so a
+      # version is resolved to its newest point release on the mirror. `master`
+      # is trunk and is used as it is.
+      - name: Choose WordPress
+        env:
+          WP: ${{ matrix.wp }}
+        run: |
+          if [ "$WP" = "master" ]; then
+            core="master"
+          else
+            core=$(git ls-remote --tags https://github.com/WordPress/WordPress.git 'refs/tags/*' \
+              | awk -F/ '{ print $3 }' | grep -E "^${WP//./\\.}(\.[0-9]+)?$" | sort -V | tail -n 1)
+            if [ -z "$core" ]; then
+              echo "::error title=No WordPress $WP::The GitHub mirror has no $WP tag." >&2
+              exit 1
+            fi
+          fi
+          echo "Testing against WordPress $core"
+          echo "WP_ENV_CORE=WordPress/WordPress#$core" >> "$GITHUB_ENV"
+
+      - name: Setup wp-env
+        run: npx --no wp-env start
+
+      - name: Run PHPUnit tests (single site)
+        run: composer test:integration
+
+      # The same suite as a network. A super admin exists only on multisite,
+      # and what one may do to a published post is tested nowhere else.
+      - name: Run PHPUnit tests (multisite)
+        run: composer test:integration-ms

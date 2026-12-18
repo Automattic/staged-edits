@@ -14,7 +14,7 @@
 #
 # Extra arguments go to the checker, for example `--format json`.
 #
-# Keep the version in step with the `validate` job in .github/workflows/ci.yml.
+# Keep the version in step with .github/workflows/integration-center.yml.
 
 set -euo pipefail
 
