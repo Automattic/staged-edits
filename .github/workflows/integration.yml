@@ -45,13 +45,15 @@ jobs:
       fail-fast: false
       # The lowest supported WordPress (6.9) and the one in the readme's
       # "Tested up to" (7.2), each on every PHP version the plugin supports,
-      # then the next WordPress on the latest PHP. The versions are literal
-      # lists on purpose: `vip-integration validate` reads them from this file
-      # as its compatibility evidence (rule 7). Raise 7.2 with each WordPress
-      # release.
+      # then the next WordPress on the latest PHP. Raise 7.2 with each
+      # WordPress release.
+      #
+      # The versions are literal lists on purpose: `vip-integration validate`
+      # reads them from this file as its compatibility evidence (rule 7), and
+      # it asks for 7.0 by name, which is the only reason 7.0 is here.
       matrix:
         php: ['8.2', '8.3', '8.4', '8.5']
-        wp: ['6.9', '7.2']
+        wp: ['6.9', '7.0', '7.2']
         include:
           - php: '8.5'
             wp: 'master'
