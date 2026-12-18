@@ -51,14 +51,10 @@ runtime_config:
 # No telemetry section: the plugin records none.
 
 release:
-  plugin_version: 0.3.0-alpha.4
+  plugin_version: 0.3.0-alpha.5
   version_strategy: semantic_versioning
   migration_required: false
   changelog: >-
-    Requires WordPress 6.9 or later. A logged-in person's save is staged
-    however their browser sends it, and the publish and schedule routes give
-    the same answer to anyone who cannot edit the post. Deleting the plugin
-    removes its option, scheduled publishes and locks, and keeps staged
-    copies. The plugin loads its translations and ships a translation
-    template. The schedule control has a name for screen readers. The release
-    is staged-edits.zip. Nothing to migrate from 0.3.0-alpha.3.
+    A maintenance release. The plugin behaves exactly as 0.3.0-alpha.4 did;
+    its editor script is built with newer tools, and its development
+    dependencies are up to date. Nothing to migrate from 0.3.0-alpha.4.

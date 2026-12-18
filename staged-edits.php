@@ -3,7 +3,7 @@
  * Plugin Name:       Staged Edits
  * Plugin URI:        https://github.com/Automattic/staged-edits
  * Description:       Edit a published post as a private staged copy. The live post keeps serving until you publish the change.
- * Version:           0.3.0-alpha.4
+ * Version:           0.3.0-alpha.5
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Automattic
@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const VERSION = '0.3.0-alpha.4';
+const VERSION = '0.3.0-alpha.5';
 
 const PLUGIN_FILE = __FILE__;
 

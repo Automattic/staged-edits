@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0-alpha.5] - 2026-12-18
+
+A maintenance release. The plugin behaves exactly as 0.3.0-alpha.4 did; its editor script is built with newer tools.
+
+### Maintenance
+
+- Update development dependencies by @dependabot
+- Update the pinned GitHub Actions by @dependabot
+- Hold TypeScript below its next major version, which the lint rules do not support yet by @ericmann in https://github.com/Automattic/staged-edits/pull/59
+
 ## [0.3.0-alpha.4] - 2026-12-18
 
 **Requires WordPress 6.9 or later.** WordPress 6.8 is no longer supported.
@@ -100,6 +110,7 @@ The first tagged release, as Save without Publish, and the first the WordPress V
 - Refuse a publish when the published post changed after staging began, until the person publishing has seen the change by @ericmann
 - A runtime config setting, `scheduled_publish_overrides_drift`, for what a scheduled publish does when the published post has changed by @ericmann in https://github.com/Automattic/staged-edits/pull/13
 
+[0.3.0-alpha.5]: https://github.com/Automattic/staged-edits/compare/v0.3.0-alpha.4...v0.3.0-alpha.5
 [0.3.0-alpha.4]: https://github.com/Automattic/staged-edits/compare/v0.3.0-alpha.3...v0.3.0-alpha.4
 [0.3.0-alpha.3]: https://github.com/Automattic/staged-edits/compare/v0.3.0-alpha.2...v0.3.0-alpha.3
 [0.3.0-alpha.2]: https://github.com/Automattic/staged-edits/compare/v0.3.0-alpha.1...v0.3.0-alpha.2
