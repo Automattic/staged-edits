@@ -39,7 +39,7 @@ final class Review_Link {
 	 * Which of core's two revision screens reviews a staged change.
 	 *
 	 * The in-editor revisions view (`editor-revisions-header`) does not exist
-	 * before WordPress 7.0; below that the plugin still promises 6.8 (the
+	 * before WordPress 7.0; below that the plugin still promises 6.9 (the
 	 * `Requires at least` header), so review falls back to core's classic
 	 * compare screen, `wp-admin/revision.php`, which has been there since
 	 * revisions themselves. Both are core's, unmodified -- this
