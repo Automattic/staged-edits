@@ -51,8 +51,10 @@ jobs:
       - name: PHP syntax lint
         run: composer lint-ci | cs2pr
 
+      # -q, because the ruleset shows progress, and the dots in front of the
+      # report are not XML.
       - name: PHP coding standards
-        run: composer cs -- --report=checkstyle | cs2pr
+        run: composer cs -- -q --report=checkstyle | cs2pr
 
       # The unit suite needs no WordPress, so it runs here, on the runner's PHP.
       - name: Unit tests
