@@ -1180,6 +1180,63 @@ class WriteGuardTest extends TestCase {
 	}
 
 	/**
+	 * A browser session's save is staged however it proves it is one.
+	 *
+	 * Core accepts the `wp_rest` nonce as a `_wpnonce` parameter as well as in
+	 * the `X-WP-Nonce` header, and records for itself that the request came in
+	 * on a cookie. Either one makes this a person's save and not a token
+	 * client's, so it is staged and the published post is unchanged.
+	 *
+	 * @dataProvider provide_session_proofs
+	 *
+	 * @param string $proof How the request shows it is a browser session.
+	 */
+	public function test_a_browser_session_save_is_staged_however_it_is_proven( string $proof ): void {
+		global $wp_rest_auth_cookie;
+
+		wp_set_current_user( $this->editor_id );
+
+		$request = new WP_REST_Request( 'POST', '/wp/v2/posts/' . $this->live_id );
+		$request->set_param( 'content', self::INCOMING_CONTENT );
+
+		$before = $wp_rest_auth_cookie;
+
+		if ( 'parameter' === $proof ) {
+			$request->set_query_params( array( '_wpnonce' => wp_create_nonce( 'wp_rest' ) ) );
+		} else {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Core sets this when it authenticates a REST request by cookie, and there is no other way to say so here.
+			$wp_rest_auth_cookie = true;
+		}
+
+		try {
+			rest_get_server()->dispatch( $request );
+		} finally {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restoring it.
+			$wp_rest_auth_cookie = $before;
+		}
+
+		$this->assertNotSame( self::INCOMING_CONTENT, $this->stored( $this->live_id, 'post_content' ), 'The save reached the published post.' );
+		$this->assertSame( array(), $this->captured( 'staged_edits_published_via_carveout' ) );
+
+		$staged_copy = Staged_Copy_Repository::find_for_live( $this->live_id );
+
+		$this->assertInstanceOf( WP_Post::class, $staged_copy );
+		$this->assertSame( self::INCOMING_CONTENT, $staged_copy->post_content );
+	}
+
+	/**
+	 * The ways a request shows it is a browser session.
+	 *
+	 * @return array<string, array<int, string>>
+	 */
+	public function provide_session_proofs(): array {
+		return array(
+			'a _wpnonce parameter'    => array( 'parameter' ),
+			'core says it was cookie' => array( 'core' ),
+		);
+	}
+
+	/**
 	 * A programmatic first write publishes, and says so.
 	 *
 	 * The seam left open on purpose: a token client running as a user who
