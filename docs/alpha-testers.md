@@ -8,10 +8,10 @@ For what the plugin is, see [the listing](integration-center.md).
 
 On a normal single site, everyone does, administrators included. When you save a change to a published post, it goes to a private staged copy and the published post stays as it was. You land on the staged copy and are told why.
 
-**On a multisite network, super admins do not.** WordPress gives a super admin every capability, and that includes the one that lets a save skip staging. A super admin sees ordinary WordPress: a **Save** or **Update** button that changes the published post at once. If you are testing as a super admin and the plugin seems to do nothing, this is why. You can still stage on purpose: the **Stage changes** control in the editor's Summary panel moves what you have typed onto a staged copy without touching the published post. To make super admins stage like everyone else, a developer adds this to the site:
+**On a multisite network, super admins stage too.** WordPress treats a super admin as holding every capability, but the one that lets a save skip staging is the exception: since 0.3.0-alpha.3 a super admin stages like everyone else until that capability is granted to their role or their user. A developer does that with:
 
 ```php
-add_filter( 'staged_edits_can_publish_directly', '__return_false' );
+get_role( 'administrator' )->add_cap( 'staged_edits_publish_directly_posts' );
 ```
 
 Test with a normal administrator or editor account as well as a super admin, because that is what most of your editors will be.

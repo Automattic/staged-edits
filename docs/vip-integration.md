@@ -10,13 +10,15 @@ The platform reads [`vip-manifest.yaml`](../vip-manifest.yaml) at the root of th
 composer install
 npm ci
 npm run build
-npm run env:start    # wp-env; needed for everything below
-npm run test:php     # PHPUnit, in wp-env's tests container
-npm run test:e2e     # Playwright, against the running wp-env
-npm test             # both
+npm run env:start             # wp-env; needed for everything below
+composer test:unit            # PHPUnit, the tests that need no WordPress
+composer test:integration     # PHPUnit, inside wp-env
+composer test:integration-ms  # the same, as a multisite network
+npm run test:e2e              # Playwright, against the running wp-env
+composer test                 # all of them but multisite
 ```
 
-`composer test` runs PHPUnit and then Playwright, because the checker requires `composer test` to run both. It needs the WordPress test library and a running wp-env, so on a bare machine run `npm test`, which drives both through wp-env. `composer test:unit` is PHPUnit alone and is what `npm run test:php` calls inside the container.
+`composer test` runs the unit tests, the integration tests and then Playwright, because the checker requires `composer test` to run both PHPUnit and an end-to-end runner. The integration tests run inside wp-env's container, so they need `npm run env:start` first.
 
 `build/` is not committed. A checkout of the repository has no editor JavaScript until `npm run build` has run.
 
@@ -26,11 +28,11 @@ npm test             # both
 npm run validate:integration
 ```
 
-This runs `@automattic/vip-integration` 0.2.0 against `git archive HEAD`, an export of what is committed, and exits 1 if any rule fails. It does not check the working tree, deliberately. The checker looks for `README.md` by exact name, and a case-insensitive filesystem would let `readme.md` pass here and fail on CI. It also reads every `.md` file under `docs/`, including local plans CI never sees. Commit before you run it.
+This runs `@automattic/vip-integration` 0.2.0 against a clone of `HEAD`, a copy of what is committed, and exits 1 if any rule fails. It does not check the working tree, deliberately. The checker looks for `README.md` by exact name, and a case-insensitive filesystem would let `readme.md` pass here and fail on CI. It also reads every `.md` file under `docs/`, including local plans CI never sees. Commit before you run it.
 
-CI runs the same checker as the `validate` job in `.github/workflows/ci.yml`. The checker is static. Two things stay with a human reviewer: whether the plugin's config matches the platform's schema, and the security review.
+CI runs the same checker in `.github/workflows/integration-center.yml`. The checker is static. Two things stay with a human reviewer: whether the plugin's config matches the platform's schema, and the security review.
 
-The checker's compatibility rule reads a literal PHP and WordPress matrix from the workflows, so the `php` and `wp` lists in the `tests` job are written out in full. Do not turn them into an expression.
+The checker's compatibility rule reads a literal PHP and WordPress matrix from the workflows, so the `php` and `wp` lists in `.github/workflows/integration.yml` are written out in full. Do not turn them into an expression. It asks for WordPress 7.0 by name, which is why 7.0 is in that list.
 
 ## Runtime config
 
@@ -38,7 +40,7 @@ The platform defines one constant, a plain PHP array, before the plugin loads. A
 
 Config constant: `VIP_STAGED_EDITS_CONFIG`
 
-The manifest does not declare it. The platform derives it from the slug as `VIP_<SLUG>_CONFIG`, with the slug upper-cased and `-` turned into `_`, so renaming the slug renames the constant. `tests/test-manifest.php` fails if `StagedEdits\Config` reads a different name.
+The manifest does not declare it. The platform derives it from the slug as `VIP_<SLUG>_CONFIG`, with the slug upper-cased and `-` turned into `_`, so renaming the slug renames the constant. `tests/Integration/ManifestTest.php` fails if `StagedEdits\Config` reads a different name.
 
 Nothing is required. The plugin behaves exactly as it does without the Integration Center until a value is set, and no value can stop it loading.
 
@@ -64,7 +66,7 @@ Example incomplete config (setup in progress, nothing set yet):
 define( 'VIP_STAGED_EDITS_CONFIG', array() );
 ```
 
-With incomplete config the plugin does not fatal and shows no notice, because nothing is missing: a scheduled publish stops on drift, as `never` does. The same is true when the constant is not defined at all, when it is not an array, and when the setting holds anything that is not one of the three values above (including the right word in the wrong case, or with spaces around it). [`tests/fixtures/`](../tests/fixtures/README.md) holds one file for each of these states.
+With incomplete config the plugin does not fatal and shows no notice, because nothing is missing: a scheduled publish stops on drift, as `never` does. The same is true when the constant is not defined at all, when it is not an array, and when the setting holds anything that is not one of the three values above (including the right word in the wrong case, or with spaces around it). [`tests/Fixtures/`](../tests/Fixtures/README.md) holds one file for each of these states.
 
 ### How it meets the filter
 
@@ -74,10 +76,10 @@ The constant is read when a scheduled publish meets drift, so it only has to be 
 
 ## Handing off to the platform team
 
-- **Registration:** `vip-manifest.yaml`. Its `release.plugin_version` must equal the plugin header's `Version`, the `VERSION` constant and `package.json`. `tests/test-manifest.php` fails if any of them disagree, and the release workflow refuses a tag that does not match the manifest.
-- **What to install:** the zip a `v*` tag builds (`.github/workflows/release.yml`), not the repository. The zip holds `staged-edits.php`, `includes/`, `build/`, `README.md` and `LICENSE`. It does not contain `vip-manifest.yaml`, so the platform reads that from the repository at the same tag.
+- **Registration:** `vip-manifest.yaml`. Its `release.plugin_version` must equal the plugin header's `Version`, the `VERSION` constant, `package.json` and the `Stable tag` in `README.md`. `tests/Integration/ManifestTest.php` fails if any of them disagree, and the release workflow refuses a tag that does not match.
+- **What to install:** `staged-edits.zip`, which a version tag builds and attaches to its GitHub release (`.github/workflows/release.yml`), not the repository. The ZIP holds everything the repository does except what `.distignore` lists: `staged-edits.php`, `uninstall.php`, `includes/`, `modules/`, `build/`, `languages/`, `README.md` and `LICENSE`. It does not contain `vip-manifest.yaml`, so the platform reads that from the repository at the same tag.
 - **Is-loaded check:** the platform's loader needs a constant the entry file defines, and the manifest has no field for it. Use `StagedEdits\PLUGIN_FILE`, which the entry file already defines: `defined( 'StagedEdits\PLUGIN_FILE' )`. The Starter Kit's own pattern is an early `return` guarded by a `VIP_*_LOADED` constant, which this plugin does not use. Its entry file declares functions, and PHP declares those before an early `return` can run, so a second copy would fatal anyway. Moving them would change how the plugin starts.
 - **Namespace:** `StagedEdits`, not `Automattic\StagedEdits`. The manifest declares the real one.
 - **Telemetry:** none. The plugin records no events, so the manifest has no telemetry section.
-- **Compatibility:** WordPress 6.8 and later, PHP 8.2 and later. CI runs PHP 8.2 to 8.5 against WordPress 6.9 and the latest release on every push, and trunk and 6.8 weekly.
-- **Scope:** per site. All of the plugin's state is post and post meta.
+- **Compatibility:** WordPress 6.9 and later, PHP 8.2 and later. CI runs PHP 8.2 to 8.5 against WordPress 6.9, 7.0 and 7.2, and trunk on the latest PHP, on every push.
+- **Scope:** per site. The plugin's state is posts and post meta, one small option, and a cron event for each scheduled publish. [Operations](operations.md#what-the-plugin-stores) lists all of it.
