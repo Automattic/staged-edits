@@ -1,9 +1,9 @@
-name: Release
+name: Create GitHub Release
 
 on:
   push:
     tags:
-      - 'v*'
+      - '*'
 
 # No permissions by default. The job that needs to write says so itself, and it
 # is the one job that never runs npm.
@@ -11,19 +11,30 @@ permissions: {}
 
 jobs:
   build:
-    name: Build the plugin zip
+    name: Build the plugin ZIP
     runs-on: ubuntu-latest
-    # Deliberately no `permissions:` block. `npm ci` runs install scripts from
-    # ~2000 dev packages, so this job holds no token they could reach.
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    # Read only. `npm ci` runs install scripts from ~2000 dev packages, so this
+    # job holds no token that could publish anything.
+    permissions:
+      contents: read
 
-      - name: Check the tag matches the plugin header version
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the tag matches the plugin's version
         run: |
-          header="$(sed -n 's/^ \* Version: *//p' staged-edits.php | tr -d '[:space:]')"
           tag="${GITHUB_REF_NAME#v}"
+          header="$(sed -n 's/^ \* Version: *//p' staged-edits.php | tr -d '[:space:]')"
           if [ "$header" != "$tag" ]; then
             echo "Tag $GITHUB_REF_NAME says $tag, plugin header says $header." >&2
+            exit 1
+          fi
+          stable="$(sed -n 's/^Stable tag: *//p' README.md | tr -d '[:space:]')"
+          if [ "$stable" != "$tag" ]; then
+            echo "Tag $GITHUB_REF_NAME says $tag, README.md's Stable tag says $stable." >&2
             exit 1
           fi
           # The Integration Center registers the plugin from this manifest, so
@@ -34,53 +45,131 @@ jobs:
             exit 1
           fi
 
-      - name: Set up Node
+      - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24'
+          node-version: 24
+          # No dependency cache when building what ships: a cache written by
+          # another workflow run could poison what ships.
+          package-manager-cache: false
 
-      - name: Install JS dependencies
-        run: npm ci
-
-      - name: Build
-        run: npm run build
-
-      # Copy only what the plugin loads at runtime. An allowlist cannot leak a
-      # dev file the way a .distignore denylist can when someone forgets a line.
-      - name: Assemble the plugin directory
+      - name: Build assets
         run: |
-          mkdir -p dist/staged-edits
-          cp -R staged-edits.php includes modules build README.md LICENSE dist/staged-edits/
+          npm ci
+          npm run build
 
-      - name: Zip
-        run: cd dist && zip -rq "../staged-edits-${GITHUB_REF_NAME}.zip" staged-edits
+          if [ ! -s build/index.js ] || [ ! -s build/index.asset.php ]; then
+            echo "Error: Build failed or empty!" >&2
+            exit 1
+          fi
 
-      - name: Hand the zip to the publish job
+      - name: Create distribution ZIP
+        run: |
+          # The plugin's folder name. A ZIP rooted at any other name, even one
+          # differing only in case, installs alongside an existing copy instead
+          # of updating it, so it is not derived from the repository name.
+          PLUGIN_SLUG="staged-edits"
+
+          # Stage outside the checkout. A destination inside the source has
+          # rsync copy the staging directory into itself, and $RUNNER_TEMP
+          # removes the need for .distignore to list it.
+          mkdir -p "$RUNNER_TEMP/dist/$PLUGIN_SLUG"
+
+          # Copy files, respecting .distignore. The ZIP must contain a single
+          # top-level directory named after the plugin folder, or WordPress
+          # unpacks the files loose into wp-content/plugins/.
+          rsync -rc --exclude-from=".distignore" ./ "$RUNNER_TEMP/dist/$PLUGIN_SLUG/"
+
+          # What every release must carry. A .distignore line too many would
+          # otherwise ship a plugin that fatals, or one with no editor script.
+          for needed in staged-edits.php uninstall.php includes/autoload.php modules/entity-fields.js build/index.js README.md LICENSE; do
+            if [ ! -s "$RUNNER_TEMP/dist/$PLUGIN_SLUG/$needed" ]; then
+              echo "The ZIP would be missing $needed." >&2
+              exit 1
+            fi
+          done
+
+          cd "$RUNNER_TEMP/dist"
+          zip -rq "$RUNNER_TEMP/${PLUGIN_SLUG}.zip" "$PLUGIN_SLUG"
+          unzip -l "$RUNNER_TEMP/${PLUGIN_SLUG}.zip"
+
+      - name: Prepare release title and notes
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -u
+
+          # Strip an optional leading "v" from the tag (v1.2.3 -> 1.2.3).
+          VERSION="${VERSION#v}"
+
+          # Title: "<Plugin Name> <version>", so the release reads with context
+          # wherever it is surfaced rather than as a bare version number.
+          PLUGIN_NAME="$(grep -h 'Plugin Name:' -- *.php | head -n1 | sed -E 's/.*Plugin Name:[[:space:]]*//; s/[[:space:]]*$//')"
+          echo "${PLUGIN_NAME} ${VERSION}" > "$RUNNER_TEMP/title.txt"
+
+          # Notes: the CHANGELOG entry for this version, with the top
+          # "## [x.y.z] - date" heading dropped (the title already conveys it) and the
+          # "###" subsections promoted to "##" so they render as top-level sections.
+          awk -v ver="$VERSION" '
+            index( $0, "## [" ver "]" ) == 1 || index( $0, "## " ver " " ) == 1 || $0 == "## " ver { found = 1; next }
+            found && /^## / { exit }
+            found && /^\[[^]]+\]: / { exit }
+            found { print }
+          ' CHANGELOG.md | sed -E 's/^### /## /' > notes.raw
+
+          # Trim leading and trailing blank lines.
+          awk 'NF { seen = 1 } seen' notes.raw | tac | awk 'NF { seen = 1 } seen' | tac > "$RUNNER_TEMP/notes.md"
+
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "::warning::No CHANGELOG entry found for ${VERSION}; falling back to auto-generated notes."
+          fi
+
+      - name: Hand the release to the publish job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: plugin-zip
-          path: staged-edits-*.zip
+          name: release
+          path: |
+            ${{ runner.temp }}/staged-edits.zip
+            ${{ runner.temp }}/title.txt
+            ${{ runner.temp }}/notes.md
           if-no-files-found: error
           retention-days: 1
 
-  publish:
-    name: Attach the zip to a release
+  release:
+    name: Create Release
     needs: build
     runs-on: ubuntu-latest
+    # Publishing the release needs write access to the repository contents.
     permissions:
       contents: write
+
     steps:
-      - name: Collect the zip
+      - name: Collect the release
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: plugin-zip
+          name: release
 
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Read the title and notes
+        id: prep
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            "staged-edits-${GITHUB_REF_NAME}.zip" \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "$GITHUB_REF_NAME" \
-            --generate-notes
+          echo "title=$(cat title.txt)" >> "$GITHUB_OUTPUT"
+
+          if [ -s notes.md ]; then
+            echo "have_notes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "have_notes=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2
+        with:
+          # Title with the plugin name, and body from the CHANGELOG when available;
+          # otherwise fall back to GitHub's auto-generated notes.
+          name: ${{ steps.prep.outputs.title }}
+          body_path: ${{ steps.prep.outputs.have_notes == 'true' && 'notes.md' || '' }}
+          generate_release_notes: ${{ steps.prep.outputs.have_notes != 'true' }}
+          files: staged-edits.zip
+          draft: false
+          # A hyphenated tag (1.2.3-alpha.1) is a pre-release, so GitHub should
+          # not badge it "Latest" and point every download at an alpha.
+          prerelease: ${{ contains(github.ref_name, '-') }}

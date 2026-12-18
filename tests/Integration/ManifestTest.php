@@ -61,7 +61,7 @@ class ManifestTest extends TestCase {
 	}
 
 	/**
-	 * Every release version agrees: header, constant, package.json, manifest.
+	 * Every release version agrees: header, constant, package.json, manifest, readme.
 	 */
 	public function test_the_version_is_the_same_everywhere(): void {
 		$this->assertSame(
@@ -76,6 +76,13 @@ class ManifestTest extends TestCase {
 		$this->assertSame( $header[1], \StagedEdits\VERSION, 'Header and VERSION constant.' );
 		$this->assertSame( $header[1], $package['version'], 'Header and package.json.' );
 		$this->assertSame( $header[1], $this->scalar( 'plugin_version' ), 'Header and manifest release.plugin_version.' );
+
+		$this->assertSame(
+			1,
+			preg_match( '/^Stable tag:\s*(\S+)/m', $this->read( 'README.md' ), $stable ),
+			'README.md should carry a Stable tag.'
+		);
+		$this->assertSame( $header[1], $stable[1], 'Header and README.md Stable tag.' );
 	}
 
 	/**
