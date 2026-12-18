@@ -39,7 +39,7 @@
 		"@wordpress/primitives": "^4.53.0",
 		"@wordpress/scripts": "^36.0.0",
 		"@wordpress/url": "^4.53.0",
-		"typescript": "^5.9.0"
+		"typescript": "^7.0.2"
 	},
 	"overrides": {
 		"@types/node": "^24.0.0"
