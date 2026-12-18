@@ -97,7 +97,7 @@ export function StageChanges() {
 					: __(
 							'The change was not staged. The published post is unchanged, and your edits are still here.',
 							'staged-edits'
-					  ),
+						),
 				{ id: 'staged-edits-stage-failed', type: 'snackbar' }
 			);
 		}

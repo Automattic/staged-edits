@@ -78,11 +78,11 @@ function who( ctx ) {
 					'staged-edits'
 				),
 				ctx.stagedBy
-		  )
+			)
 		: __(
 				'This post has staged changes waiting to be published.',
 				'staged-edits'
-		  );
+			);
 }
 
 /**

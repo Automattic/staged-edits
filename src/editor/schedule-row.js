@@ -144,12 +144,12 @@ function defaultScheduleTime() {
  * choice, so reopening always starts from the committed value rather than
  * whatever was left showing last time.
  *
- * @param {Object}      props             Props.
- * @param {Date|string} props.initialDate The committed schedule, or '' when unscheduled.
- * @param {boolean}     props.scheduled   Whether a schedule is already set.
- * @param {boolean}     props.pending     Whether a request is in flight.
- * @param {Function}    props.onSchedule  Called with the picker's value on Schedule/Change.
- * @param {Function}    props.onClear     Called on Clear.
+ * @param {Object}                  props             Props.
+ * @param {Date|string}             props.initialDate The committed schedule, or '' when unscheduled.
+ * @param {boolean}                 props.scheduled   Whether a schedule is already set.
+ * @param {boolean}                 props.pending     Whether a request is in flight.
+ * @param {(value: string) => void} props.onSchedule  Called with the picker's value on Schedule/Change.
+ * @param {() => void}              props.onClear     Called on Clear.
  * @return {React.ReactNode} The dropdown's content.
  */
 function ScheduleDropdown( {
@@ -282,7 +282,7 @@ export function ScheduleRow() {
 					: __(
 							'The publish could not be scheduled.',
 							'staged-edits'
-					  ),
+						),
 				{ id: 'staged-edits-schedule-failed', type: 'snackbar' }
 			);
 		} finally {
@@ -310,7 +310,7 @@ export function ScheduleRow() {
 					: __(
 							'The schedule could not be cancelled.',
 							'staged-edits'
-					  ),
+						),
 				{ id: 'staged-edits-unschedule-failed', type: 'snackbar' }
 			);
 		} finally {

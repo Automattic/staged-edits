@@ -88,7 +88,7 @@ export function ScheduleProvider( { children } ) {
 /**
  * Reads and writes the shared schedule value.
  *
- * @return {{schedule: Object, setSchedule: Function}} The current value and
+ * @return {{schedule: Object, setSchedule: (schedule: Object) => void}} The current value and
  *                                                      its setter.
  */
 export function useSchedule() {

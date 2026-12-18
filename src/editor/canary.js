@@ -103,8 +103,8 @@ function reportDegraded( id ) {
  * - `null`  -- there is nothing to judge yet (the editor has not mounted, the
  *              sidebar has never been opened). Never reported, only waited on.
  *
- * @param {string}   id    Which surface, as a stable identifier.
- * @param {Function} check Answers `true`, `false`, or `null`.
+ * @param {string}               id    Which surface, as a stable identifier.
+ * @param {() => (boolean|null)} check Answers `true`, `false`, or `null`.
  * @return {void}
  */
 export function verify( id, check ) {

@@ -107,7 +107,7 @@
  * one page load where it is the only thing left.
  */
 .editor-post-summary:has(.staged-edits-status-row)
-	.editor-post-panel__row:has(.editor-post-status) {
+.editor-post-panel__row:has(.editor-post-status) {
 	display: none;
 }
 
@@ -124,16 +124,16 @@
  * row stays, reads "Staged", and has no edit control.
  */
 .editor-post-summary:has(.staged-edits-status-row)
-	.dataforms-layouts-panel__field-dropdown-anchor:has(.staged-edits-core-status) {
+.dataforms-layouts-panel__field-dropdown-anchor:has(.staged-edits-core-status) {
 	display: none;
 }
 
 /**
  * Core's trash button, superseded by the discard control.
  *
- * Same scoping, for the same reason, with a sharper edge: the control that comes
- * back when this rule does not match destroys staged work, and it is worse to
- * hide it than to show it twice.
+ * Same scoping, for the same reason, with a sharper edge: the control that
+ * comes back when this rule does not match destroys staged work, and it is
+ * worse to hide it than to show it twice.
  */
 .editor-post-summary:has(.staged-edits-discard-row) .editor-post-trash {
 	display: none;
@@ -165,16 +165,16 @@
  * own per-record visibility check for each of them.
  */
 .editor-post-summary:has(.staged-edits-status-row)
-	.editor-post-panel__row:has(.editor-post-schedule__panel-dropdown),
+.editor-post-panel__row:has(.editor-post-schedule__panel-dropdown),
 .editor-post-summary:has(.staged-edits-status-row)
-	.editor-post-panel__row:has(.editor-post-url__panel-dropdown),
+.editor-post-panel__row:has(.editor-post-url__panel-dropdown),
 .editor-post-summary:has(.staged-edits-status-row)
-	.editor-post-panel__row:has(.components-dropdown-menu__toggle),
+.editor-post-panel__row:has(.components-dropdown-menu__toggle),
 .editor-post-summary:has(.staged-edits-status-row)
-	.editor-post-panel__row:has([aria-label="Template options"]),
+.editor-post-panel__row:has([aria-label="Template options"]),
 .editor-post-summary:has(.staged-edits-status-row)
-	.editor-post-panel__row:has([aria-label^="Change author:"]),
+.editor-post-panel__row:has([aria-label^="Change author:"]),
 .editor-post-summary:has(.staged-edits-status-row)
-	.editor-post-panel__row:has([aria-label^="Change format:"]) {
+.editor-post-panel__row:has([aria-label^="Change format:"]) {
 	display: none;
 }

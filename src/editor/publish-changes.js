@@ -338,11 +338,11 @@ export function PublishChanges() {
 					? __(
 							'The published post was updated after these edits were staged, but its title, content, and excerpt are unchanged. Publishing will not overwrite that update.',
 							'staged-edits'
-					  )
+						)
 					: __(
 							'The published post changed while these edits were staged. Review that change before continuing: publishing now will overwrite it.',
 							'staged-edits'
-					  ) }
+						) }
 			</Notice>
 
 			{ !! drift.history_url && (

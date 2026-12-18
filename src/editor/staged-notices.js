@@ -174,7 +174,7 @@ export function statusSentence( ctx ) {
 						'staged-edits'
 					),
 					__( 'the published post', 'staged-edits' )
-			  )
+				)
 			: sprintf( stagedFormat(), publishedPhrase() );
 	}
 
@@ -187,11 +187,11 @@ export function statusSentence( ctx ) {
 						'staged-edits'
 					),
 					ctx.strandedTitle
-			  )
+				)
 			: __(
 					'The published post these changes were staged against was deleted. The changes are kept here, but there is nothing to publish them to.',
 					'staged-edits'
-			  );
+				);
 	}
 
 	return __(
@@ -370,7 +370,7 @@ export function StagedNotices() {
 									__( 'View Post', 'staged-edits' ),
 								ctx.liveView
 							),
-					  ]
+						]
 					: [],
 			}
 		);
@@ -412,11 +412,11 @@ export function StagedNotices() {
 				? __(
 						'The published post was updated after these edits were staged. Its title, content, and excerpt are unchanged.',
 						'staged-edits'
-				  )
+					)
 				: __(
 						'Someone changed the published post after these edits were staged. Publishing these changes will overwrite that change.',
 						'staged-edits'
-				  ),
+					),
 			{
 				id: 'staged-edits-drift',
 				isDismissible: false,
