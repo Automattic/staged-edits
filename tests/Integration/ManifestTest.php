@@ -86,6 +86,30 @@ class ManifestTest extends TestCase {
 	}
 
 	/**
+	 * The README's badges repeat two of its header lines, and must not drift from them.
+	 */
+	public function test_the_readme_badges_agree_with_its_header(): void {
+		$readme = $this->read( 'README.md' );
+
+		foreach ( array(
+			'Requires at least' => 'WordPress',
+			'Requires PHP'      => 'PHP',
+		) as $header => $badge ) {
+			$this->assertSame(
+				1,
+				preg_match( '/^' . $header . ':\s*(\S+)/m', $readme, $required ),
+				"README.md should carry a {$header} header."
+			);
+			$this->assertSame(
+				1,
+				preg_match( '#/badge/' . $badge . '-([0-9.]+)%2B-#', $readme, $shown ),
+				"README.md should carry a {$badge} badge."
+			);
+			$this->assertSame( $required[1], $shown[1], "The {$badge} badge and the {$header} header." );
+		}
+	}
+
+	/**
 	 * The slug derives the constant the plugin reads, and the manifest names its setting.
 	 */
 	public function test_runtime_config_matches_the_config_class(): void {
